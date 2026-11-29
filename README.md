@@ -64,3 +64,13 @@
 ```
 
 테스트는 PostgreSQL 없이 H2(PostgreSQL 모드)로 돕니다.
+
+`PostgresIntegrationTest`는 실제 PostgreSQL에서 마이그레이션, 암호화 컬럼, 연쇄 삭제, 탈퇴 삭제를 확인합니다. `POSTGRES_TEST_URL` 환경변수가 있을 때만 돌고, 없으면 건너뜁니다. 로컬에서 돌리려면 비어 있는 테스트용 DB를 만들고 접속 정보를 줍니다. 쓰던 DB를 주지 마세요. 마이그레이션이 그 DB에 적용됩니다.
+
+```bash
+POSTGRES_TEST_URL=jdbc:postgresql://localhost:5432/kkudaero_test POSTGRES_TEST_USERNAME=<사용자> POSTGRES_TEST_PASSWORD=<비밀번호> ./gradlew clean build
+```
+
+## CI
+
+`dev`와 `main`으로 가는 PR, 그리고 `dev` 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 PostgreSQL 17을 띄우고 `./gradlew clean build`를 돌립니다. PostgreSQL 검증 테스트가 건너뛰어지면 실패로 처리합니다. 실패하면 테스트 리포트가 실행 결과에 첨부됩니다.
