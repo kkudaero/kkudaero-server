@@ -56,9 +56,13 @@ kkudaero:
     secret: ${JWT_SECRET}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT1H}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P14D}
+  cleanup:
+    interval: P1D
+    initial-delay: PT5M
   login-attempt:
     max-failures: 5
     lock-duration: PT15M
+    retention: P1D
   manual:
     content-location: classpath:manual/manuals.json
   unipass:

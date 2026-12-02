@@ -59,6 +59,11 @@ public class SellerTokenService {
         refreshTokenRepository.deleteAllBySellerId(sellerId);
     }
 
+    @Transactional
+    public int deleteExpiredTokens(Instant now) {
+        return refreshTokenRepository.deleteExpired(now);
+    }
+
     private TokenResponse issue(Long sellerId, Instant now) {
         String value = refreshTokenGenerator.generate();
         Instant expiresAt = now.plus(jwtProperties.refreshTokenTtl());

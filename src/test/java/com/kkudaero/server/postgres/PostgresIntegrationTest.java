@@ -18,6 +18,7 @@ import java.util.UUID;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kkudaero.server.domain.customs.service.CustomsStatusScheduler;
 import com.kkudaero.server.domain.seller.service.LoginAttemptProperties;
+import com.kkudaero.server.domain.seller.service.SellerCleanupScheduler;
 import com.kkudaero.server.infra.unipass.CargoStatus;
 import com.kkudaero.server.infra.unipass.UnipassClient;
 import com.kkudaero.server.support.SellerTestSupport;
@@ -72,6 +73,9 @@ class PostgresIntegrationTest {
 
     @Autowired
     private LoginAttemptProperties loginAttemptProperties;
+
+    @Autowired
+    private SellerCleanupScheduler sellerCleanupScheduler;
 
     @MockitoBean
     private UnipassClient unipassClient;
@@ -190,6 +194,18 @@ class PostgresIntegrationTest {
 
         postJson(LOGIN_PATH, Map.of("email", email, "password", SellerTestSupport.PASSWORD))
                 .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void 정리_작업은_유효한_토큰과_최근_실패_기록을_남긴다() throws Exception {
+        postJson(LOGIN_PATH, Map.of("email", email, "password", "wrong-password")).andExpect(status().isUnauthorized());
+        Integer attemptsBefore = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM login_attempts", Integer.class);
+
+        sellerCleanupScheduler.deleteExpiredRecords();
+
+        assertThat(countRows("refresh_tokens")).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM login_attempts", Integer.class))
+                .isEqualTo(attemptsBefore);
     }
 
     private ResultActions postJson(String path, Map<String, String> body) throws Exception {

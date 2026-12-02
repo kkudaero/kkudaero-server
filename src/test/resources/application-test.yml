@@ -5,6 +5,8 @@ spring:
     password:
 
 kkudaero:
+  cleanup:
+    initial-delay: P1D
   customs:
     poll-initial-delay: P1D
   encryption:

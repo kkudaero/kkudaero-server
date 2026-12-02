@@ -1,5 +1,6 @@
 package com.kkudaero.server.domain.seller.repository;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import com.kkudaero.server.domain.seller.entity.LoginAttempt;
@@ -18,4 +19,12 @@ public interface LoginAttemptRepository extends JpaRepository<LoginAttempt, Long
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from LoginAttempt e where e.emailHash = :emailHash")
     void deleteByEmailHash(@Param("emailHash") String emailHash);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from LoginAttempt e
+            where e.updatedAt <= :updatedUntil
+              and (e.lockedUntil is null or e.lockedUntil <= :now)
+            """)
+    int deleteStale(@Param("updatedUntil") Instant updatedUntil, @Param("now") Instant now);
 }
