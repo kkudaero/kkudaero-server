@@ -14,5 +14,6 @@ kkudaero:
   jwt:
     secret:
     access-token-ttl: PT1H
+    refresh-token-ttl: P14D
   unipass:
     api-key:

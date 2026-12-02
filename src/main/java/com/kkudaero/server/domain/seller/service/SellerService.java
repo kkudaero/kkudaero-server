@@ -6,14 +6,13 @@ import com.kkudaero.server.domain.checklist.repository.ChecklistCompletionReposi
 import com.kkudaero.server.domain.notification.repository.NotificationRepository;
 import com.kkudaero.server.domain.order.repository.OrderRepository;
 import com.kkudaero.server.domain.seller.dto.LoginRequest;
-import com.kkudaero.server.domain.seller.dto.LoginResponse;
 import com.kkudaero.server.domain.seller.dto.SellerResponse;
 import com.kkudaero.server.domain.seller.dto.SignUpRequest;
+import com.kkudaero.server.domain.seller.dto.TokenResponse;
 import com.kkudaero.server.domain.seller.entity.Seller;
 import com.kkudaero.server.domain.seller.error.SellerErrorCode;
 import com.kkudaero.server.domain.seller.repository.SellerRepository;
 import com.kkudaero.server.global.error.BusinessException;
-import com.kkudaero.server.global.security.AccessTokenIssuer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -28,7 +27,7 @@ public class SellerService {
     private final NotificationRepository notificationRepository;
     private final ChecklistCompletionRepository checklistCompletionRepository;
     private final PasswordEncoder passwordEncoder;
-    private final AccessTokenIssuer accessTokenIssuer;
+    private final SellerTokenService sellerTokenService;
 
     @Transactional
     public SellerResponse createSeller(SignUpRequest request) {
@@ -41,13 +40,13 @@ public class SellerService {
         return SellerResponse.from(sellerRepository.save(seller));
     }
 
-    @Transactional(readOnly = true)
-    public LoginResponse login(LoginRequest request) {
+    @Transactional
+    public TokenResponse login(LoginRequest request) {
         Seller seller = sellerRepository.findByEmail(normalizeEmail(request.email()))
                 .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
                 .orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_LOGIN_FAILED));
 
-        return LoginResponse.from(accessTokenIssuer.issue(seller.getId()));
+        return sellerTokenService.createTokens(seller.getId());
     }
 
     @Transactional(readOnly = true)
@@ -65,6 +64,7 @@ public class SellerService {
             throw new BusinessException(SellerErrorCode.SELLER_PASSWORD_MISMATCH);
         }
 
+        sellerTokenService.deleteTokens(sellerId);
         notificationRepository.deleteAllBySellerId(sellerId);
         checklistCompletionRepository.deleteAllBySellerId(sellerId);
         orderRepository.deleteAllBySellerId(sellerId);
