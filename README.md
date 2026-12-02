@@ -79,6 +79,30 @@
 POSTGRES_TEST_URL=jdbc:postgresql://localhost:5432/kkudaero_test POSTGRES_TEST_USERNAME=<사용자> POSTGRES_TEST_PASSWORD=<비밀번호> ./gradlew clean build
 ```
 
+## 배포
+
+AWS 서울 리전의 Lightsail에 Docker 이미지로 올릴 계획입니다. 아직 배포하지 않았습니다. 배경은 [docs/decisions/0013-deployment.md](docs/decisions/0013-deployment.md)에 있습니다.
+
+```bash
+docker build --tag kkudaero-server .
+```
+
+설정은 모두 환경변수로 줍니다. 이미지에는 비밀값이 들어가지 않습니다.
+
+| 환경변수 | 필수 | 설명 |
+|---|---|---|
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | 예 | PostgreSQL 접속 정보 |
+| `JWT_SECRET` | 예 | Base64로 인코딩한 32바이트 이상의 값 |
+| `PERSONAL_DATA_ENCRYPTION_KEY` | 예 | Base64로 인코딩한 32바이트 값. 잃으면 저장된 개인정보를 복구할 수 없습니다 |
+| `CORS_ALLOWED_ORIGINS` | 아니요 | 웹 주소. 기본값 `http://localhost:3000` |
+| `UNIPASS_API_KEY` | 아니요 | 없으면 통관 조회가 503을 돌려줍니다 |
+| `CUSTOMS_EXCHANGE_SERVICE_KEY` | 아니요 | 없으면 환율을 직접 넣은 계산만 됩니다 |
+| `JWT_ACCESS_TOKEN_TTL`, `JWT_REFRESH_TOKEN_TTL` | 아니요 | 기본값 1시간, 14일 |
+| `API_DOCS_ENABLED` | 아니요 | `false`면 Swagger 화면과 OpenAPI 명세를 끕니다. 운영에서는 끕니다 |
+
+- 상태 확인: `GET /actuator/health`는 인증 없이 `{"status":"UP"}`을 돌려줍니다. DB에 연결하지 못하면 503과 `DOWN`입니다.
+- 종료 신호를 받으면 처리 중인 요청을 최대 30초 기다린 뒤 내려갑니다.
+
 ## CI
 
-`dev`와 `main`으로 가는 PR, 그리고 `dev` 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 PostgreSQL 17을 띄우고 `./gradlew clean build`를 돌립니다. PostgreSQL 검증 테스트가 건너뛰어지면 실패로 처리합니다. 실패하면 테스트 리포트가 실행 결과에 첨부됩니다.
+`dev`와 `main`으로 가는 PR, 그리고 `dev` 푸시마다 GitHub Actions(`.github/workflows/ci.yml`)가 PostgreSQL 17을 띄우고 `./gradlew clean build`를 돌립니다. PostgreSQL 검증 테스트가 건너뛰어지면 실패로 처리합니다. 이어서 Docker 이미지를 만들고, 컨테이너를 띄워 상태 확인이 `UP`인지 봅니다. 실패하면 테스트 리포트가 실행 결과에 첨부됩니다.
