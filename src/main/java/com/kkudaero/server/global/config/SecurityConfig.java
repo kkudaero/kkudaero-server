@@ -37,6 +37,7 @@ public class SecurityConfig {
             "/api/v1/sellers/token",
             "/api/v1/sellers/logout"
     };
+    private static final String HEALTH_PATH = "/actuator/health";
     private static final String[] PUBLIC_PATH_PATTERNS = {
             "/v3/api-docs/**",
             "/swagger-ui/**",
@@ -66,6 +67,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(PUBLIC_PATH_PATTERNS).permitAll()
+                        .requestMatchers(HttpMethod.GET, HEALTH_PATH).permitAll()
                         .requestMatchers(HttpMethod.POST, PUBLIC_POST_PATHS).permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
