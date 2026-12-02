@@ -103,7 +103,14 @@ class SellerCleanupSchedulerTest {
     private void insertToken(long sellerId, String tokenHash, Instant expiresAt, Instant usedAt) {
         Timestamp createdAt = Timestamp.from(Instant.now());
         jdbcTemplate.update(
-                INSERT_TOKEN, sellerId, tokenHash, Timestamp.from(expiresAt), toTimestamp(usedAt), createdAt, createdAt);
+                INSERT_TOKEN,
+                sellerId,
+                tokenHash,
+                Timestamp.from(expiresAt),
+                toTimestamp(usedAt),
+                createdAt,
+                createdAt
+        );
     }
 
     private void insertAttempt(String emailHash, Instant lockedUntil, Instant updatedAt) {
