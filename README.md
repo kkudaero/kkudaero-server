@@ -29,6 +29,8 @@
 
 액세스 토큰이 만료되면 로그인 때 함께 받은 `refreshToken`을 `POST /api/v1/sellers/token`에 보내 새 토큰 한 쌍을 받습니다. 리프레시 토큰은 한 번 쓰면 바뀌므로 응답의 새 값을 저장합니다. 이미 쓴 값을 다시 보내면 모든 기기에서 다시 로그인해야 합니다. `POST /api/v1/sellers/logout`은 리프레시 토큰을 무효로 만듭니다. 두 API는 `Authorization` 헤더 없이 부릅니다. 유효기간은 `JWT_REFRESH_TOKEN_TTL`(기본 14일)로 바꿉니다. 배경은 [docs/decisions/0011-refresh-token.md](docs/decisions/0011-refresh-token.md)에 있습니다.
 
+같은 이메일로 로그인에 5번 실패하면 15분 동안 그 이메일로는 로그인할 수 없고 429를 돌려줍니다. 기준은 `kkudaero.login-attempt`에 있습니다. 배경은 [docs/decisions/0012-login-attempt-limit.md](docs/decisions/0012-login-attempt-limit.md)에 있습니다.
+
 ## 탈퇴
 
 `POST /api/v1/sellers/me/withdrawal`에 현재 비밀번호를 보내면 계정과 주문, 알림, 체크리스트 기록, 리프레시 토큰을 모두 지웁니다. 되돌릴 수 없고, 이미 받은 토큰은 401이 됩니다. 셀러 데이터를 담는 테이블을 새로 만들면 `SellerService.deleteSeller`에서 함께 지워야 합니다. 배경은 [docs/decisions/0009-seller-withdrawal.md](docs/decisions/0009-seller-withdrawal.md)에 있습니다.

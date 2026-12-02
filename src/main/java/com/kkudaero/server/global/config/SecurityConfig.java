@@ -2,10 +2,12 @@ package com.kkudaero.server.global.config;
 
 import java.util.List;
 
+import com.kkudaero.server.domain.seller.service.LoginAttemptProperties;
 import com.kkudaero.server.global.security.SecurityErrorHandler;
 import com.kkudaero.server.global.security.SellerAuthenticationConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -24,6 +26,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 @EnableWebSecurity
+@EnableConfigurationProperties(LoginAttemptProperties.class)
 @RequiredArgsConstructor
 public class SecurityConfig {
 
