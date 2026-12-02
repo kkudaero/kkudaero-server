@@ -11,15 +11,13 @@ import java.time.Instant;
 import java.util.Optional;
 
 import com.kkudaero.server.domain.seller.dto.LoginRequest;
-import com.kkudaero.server.domain.seller.dto.LoginResponse;
 import com.kkudaero.server.domain.seller.dto.SellerResponse;
 import com.kkudaero.server.domain.seller.dto.SignUpRequest;
+import com.kkudaero.server.domain.seller.dto.TokenResponse;
 import com.kkudaero.server.domain.seller.entity.Seller;
 import com.kkudaero.server.domain.seller.error.SellerErrorCode;
 import com.kkudaero.server.domain.seller.repository.SellerRepository;
 import com.kkudaero.server.global.error.BusinessException;
-import com.kkudaero.server.global.security.AccessToken;
-import com.kkudaero.server.global.security.AccessTokenIssuer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -42,7 +40,7 @@ class SellerServiceTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private AccessTokenIssuer accessTokenIssuer;
+    private SellerTokenService sellerTokenService;
 
     @InjectMocks
     private SellerService sellerService;
@@ -74,16 +72,16 @@ class SellerServiceTest {
     }
 
     @Test
-    void 비밀번호가_맞으면_액세스_토큰을_돌려준다() {
-        AccessToken accessToken = new AccessToken("token", Instant.parse("2026-11-27T01:00:00Z"));
+    void 비밀번호가_맞으면_발급한_토큰을_돌려준다() {
+        Instant expiresAt = Instant.parse("2026-11-27T01:00:00Z");
+        TokenResponse tokens = new TokenResponse("access", expiresAt, "refresh", expiresAt);
         given(sellerRepository.findByEmail(EMAIL)).willReturn(Optional.of(Seller.create(EMAIL, PASSWORD_HASH)));
         given(passwordEncoder.matches(PASSWORD, PASSWORD_HASH)).willReturn(true);
-        given(accessTokenIssuer.issue(any())).willReturn(accessToken);
+        given(sellerTokenService.createTokens(any())).willReturn(tokens);
 
-        LoginResponse response = sellerService.login(new LoginRequest(EMAIL, PASSWORD));
+        TokenResponse response = sellerService.login(new LoginRequest(EMAIL, PASSWORD));
 
-        assertThat(response.accessToken()).isEqualTo(accessToken.value());
-        assertThat(response.expiresAt()).isEqualTo(accessToken.expiresAt());
+        assertThat(response).isEqualTo(tokens);
     }
 
     @Test
@@ -95,6 +93,7 @@ class SellerServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(SellerErrorCode.SELLER_LOGIN_FAILED);
+        verify(sellerTokenService, never()).createTokens(any());
     }
 
     @Test

@@ -1,0 +1,68 @@
+package com.kkudaero.server.domain.seller.service;
+
+import java.time.Instant;
+
+import com.kkudaero.server.domain.seller.dto.TokenResponse;
+import com.kkudaero.server.domain.seller.entity.RefreshToken;
+import com.kkudaero.server.domain.seller.error.SellerErrorCode;
+import com.kkudaero.server.domain.seller.repository.RefreshTokenRepository;
+import com.kkudaero.server.global.error.BusinessException;
+import com.kkudaero.server.global.security.AccessTokenIssuer;
+import com.kkudaero.server.global.security.JwtProperties;
+import com.kkudaero.server.global.security.RefreshTokenGenerator;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class SellerTokenService {
+
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final AccessTokenIssuer accessTokenIssuer;
+    private final RefreshTokenGenerator refreshTokenGenerator;
+    private final JwtProperties jwtProperties;
+
+    @Transactional
+    public TokenResponse createTokens(Long sellerId) {
+        Instant now = Instant.now();
+        refreshTokenRepository.deleteExpiredBySellerId(sellerId, now);
+        return issue(sellerId, now);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public TokenResponse updateTokens(String refreshTokenValue) {
+        Instant now = Instant.now();
+        RefreshToken refreshToken = refreshTokenRepository
+                .findByTokenHash(refreshTokenGenerator.hash(refreshTokenValue))
+                .orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_REFRESH_TOKEN_INVALID));
+        Long sellerId = refreshToken.getSellerId();
+
+        if (refreshToken.isExpired(now)) {
+            refreshTokenRepository.deleteExpiredBySellerId(sellerId, now);
+            throw new BusinessException(SellerErrorCode.SELLER_REFRESH_TOKEN_INVALID);
+        }
+        if (refreshTokenRepository.markUsed(refreshToken.getId(), now) == 0) {
+            refreshTokenRepository.deleteAllBySellerId(sellerId);
+            throw new BusinessException(SellerErrorCode.SELLER_REFRESH_TOKEN_INVALID);
+        }
+        return issue(sellerId, now);
+    }
+
+    @Transactional
+    public void deleteToken(String refreshTokenValue) {
+        refreshTokenRepository.deleteByTokenHash(refreshTokenGenerator.hash(refreshTokenValue));
+    }
+
+    @Transactional
+    public void deleteTokens(Long sellerId) {
+        refreshTokenRepository.deleteAllBySellerId(sellerId);
+    }
+
+    private TokenResponse issue(Long sellerId, Instant now) {
+        String value = refreshTokenGenerator.generate();
+        Instant expiresAt = now.plus(jwtProperties.refreshTokenTtl());
+        refreshTokenRepository.save(RefreshToken.create(sellerId, refreshTokenGenerator.hash(value), expiresAt));
+        return TokenResponse.of(accessTokenIssuer.issue(sellerId), value, expiresAt);
+    }
+}

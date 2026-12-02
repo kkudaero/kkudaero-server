@@ -30,7 +30,9 @@ public class SecurityConfig {
     private static final String API_PATH_PATTERN = "/api/**";
     private static final String[] PUBLIC_POST_PATHS = {
             "/api/v1/sellers",
-            "/api/v1/sellers/login"
+            "/api/v1/sellers/login",
+            "/api/v1/sellers/token",
+            "/api/v1/sellers/logout"
     };
     private static final String[] PUBLIC_PATH_PATTERNS = {
             "/v3/api-docs/**",

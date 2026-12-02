@@ -1,11 +1,13 @@
 package com.kkudaero.server.domain.seller.controller;
 
 import com.kkudaero.server.domain.seller.dto.LoginRequest;
-import com.kkudaero.server.domain.seller.dto.LoginResponse;
+import com.kkudaero.server.domain.seller.dto.RefreshTokenRequest;
 import com.kkudaero.server.domain.seller.dto.SellerResponse;
 import com.kkudaero.server.domain.seller.dto.SignUpRequest;
+import com.kkudaero.server.domain.seller.dto.TokenResponse;
 import com.kkudaero.server.domain.seller.dto.WithdrawalRequest;
 import com.kkudaero.server.domain.seller.service.SellerService;
+import com.kkudaero.server.domain.seller.service.SellerTokenService;
 import com.kkudaero.server.global.response.ApiResponse;
 import com.kkudaero.server.global.security.SellerPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class SellerController {
 
     private final SellerService sellerService;
+    private final SellerTokenService sellerTokenService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -40,9 +43,36 @@ public class SellerController {
 
     @PostMapping("/login")
     @SecurityRequirements
-    @Operation(summary = "로그인", description = "이메일과 비밀번호가 맞으면 액세스 토큰과 만료 시각을 돌려줍니다.")
-    public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+    @Operation(
+            summary = "로그인",
+            description = "이메일과 비밀번호가 맞으면 액세스 토큰과 리프레시 토큰을 돌려줍니다."
+    )
+    public ApiResponse<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
         return ApiResponse.success(sellerService.login(request));
+    }
+
+    @PostMapping("/token")
+    @SecurityRequirements
+    @Operation(
+            summary = "토큰 재발급",
+            description = "리프레시 토큰으로 새 액세스 토큰과 새 리프레시 토큰을 받습니다. 쓴 리프레시 토큰은 다시 쓸 수 없고, "
+                    + "이미 쓴 토큰을 다시 보내면 그 셀러의 리프레시 토큰이 모두 무효가 됩니다. "
+                    + "토큰이 없거나 만료됐으면 401을 돌려줍니다. Authorization 헤더 없이 보냅니다."
+    )
+    public ApiResponse<TokenResponse> updateTokens(@Valid @RequestBody RefreshTokenRequest request) {
+        return ApiResponse.success(sellerTokenService.updateTokens(request.refreshToken()));
+    }
+
+    @PostMapping("/logout")
+    @SecurityRequirements
+    @Operation(
+            summary = "로그아웃",
+            description = "리프레시 토큰을 무효로 만듭니다. 이미 무효인 토큰을 보내도 성공합니다. "
+                    + "이미 받은 액세스 토큰은 만료될 때까지 쓸 수 있으니 클라이언트에서 지웁니다. Authorization 헤더 없이 보냅니다."
+    )
+    public ApiResponse<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        sellerTokenService.deleteToken(request.refreshToken());
+        return ApiResponse.success();
     }
 
     @GetMapping("/me")

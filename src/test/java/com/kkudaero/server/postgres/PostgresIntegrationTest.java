@@ -48,6 +48,8 @@ class PostgresIntegrationTest {
     private static final String ORDER_PATH = "/api/v1/orders/{orderId}";
     private static final String NOTIFICATIONS_PATH = "/api/v1/notifications";
     private static final String CHECKLIST_STEP_PATH = "/api/v1/checklist-steps/{step}";
+    private static final String LOGIN_PATH = "/api/v1/sellers/login";
+    private static final String TOKEN_PATH = "/api/v1/sellers/token";
     private static final String WITHDRAWAL_PATH = "/api/v1/sellers/me/withdrawal";
     private static final String RECIPIENT_NAME = "홍길동";
     private static final String PERSONAL_CUSTOMS_CODE = "P123456789012";
@@ -70,13 +72,14 @@ class PostgresIntegrationTest {
     @MockitoBean
     private UnipassClient unipassClient;
 
+    private String email;
     private String accessToken;
     private long sellerId;
     private boolean isWithdrawn;
 
     @BeforeEach
     void setUp() throws Exception {
-        String email = "postgres-" + UUID.randomUUID() + "@example.com";
+        email = "postgres-" + UUID.randomUUID() + "@example.com";
         accessToken = SellerTestSupport.signUpAndLogin(mockMvc, objectMapper, email);
         sellerId = SellerTestSupport.getSellerId(mockMvc, objectMapper, accessToken);
     }
@@ -156,8 +159,33 @@ class PostgresIntegrationTest {
 
         assertThat(countRows("orders")).isZero();
         assertThat(countRows("checklist_completions")).isZero();
+        assertThat(countRows("refresh_tokens")).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM sellers WHERE id = ?", Integer.class, sellerId))
                 .isZero();
+    }
+
+    @Test
+    void 이미_쓴_리프레시_토큰을_다시_보내면_셀러의_토큰이_모두_지워진다() throws Exception {
+        String refreshToken = readRefreshToken(postJson(LOGIN_PATH, Map.of(
+                "email", email, "password", SellerTestSupport.PASSWORD)));
+        String rotated = readRefreshToken(postJson(TOKEN_PATH, Map.of("refreshToken", refreshToken)));
+        assertThat(countRows("refresh_tokens")).isEqualTo(3);
+
+        postJson(TOKEN_PATH, Map.of("refreshToken", refreshToken)).andExpect(status().isUnauthorized());
+
+        assertThat(countRows("refresh_tokens")).isZero();
+        postJson(TOKEN_PATH, Map.of("refreshToken", rotated)).andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions postJson(String path, Map<String, String> body) throws Exception {
+        return mockMvc.perform(post(path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
+    }
+
+    private String readRefreshToken(ResultActions result) throws Exception {
+        String response = result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).at("/data/refreshToken").asText();
     }
 
     private long createOrder(String internationalTrackingNumber) throws Exception {
