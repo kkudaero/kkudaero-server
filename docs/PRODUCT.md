@@ -18,7 +18,7 @@
 
 | 저장소 | 공개 | 역할 |
 |---|---|---|
-| `kkudaero-server` | private | Spring Boot(Java 21) API 서버. 계산, 콘텐츠, 외부 API, 개인정보 |
+| `kkudaero-server` | public | Spring Boot(Java 21) API 서버. 계산, 콘텐츠, 외부 API, 개인정보 |
 | `kkudaero-web` | public 예정 | Next.js 셀러용 웹 |
 | `kkudaero-ios` | public 예정 | SwiftUI 보조 앱(알림, 송장 입력, 빠른 계산) |
 | `.github` | public | organization 소개 |
