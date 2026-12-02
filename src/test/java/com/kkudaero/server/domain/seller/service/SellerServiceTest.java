@@ -14,6 +14,7 @@ import com.kkudaero.server.domain.seller.dto.LoginRequest;
 import com.kkudaero.server.domain.seller.dto.SellerResponse;
 import com.kkudaero.server.domain.seller.dto.SignUpRequest;
 import com.kkudaero.server.domain.seller.dto.TokenResponse;
+import com.kkudaero.server.domain.seller.entity.LoginAttempt;
 import com.kkudaero.server.domain.seller.entity.Seller;
 import com.kkudaero.server.domain.seller.error.SellerErrorCode;
 import com.kkudaero.server.domain.seller.repository.SellerRepository;
@@ -32,6 +33,7 @@ class SellerServiceTest {
     private static final String EMAIL = "seller@example.com";
     private static final String PASSWORD = "password-1234";
     private static final String PASSWORD_HASH = "hashed-password";
+    private static final LoginAttempt ATTEMPT = LoginAttempt.create("email-hash");
 
     @Mock
     private SellerRepository sellerRepository;
@@ -41,6 +43,9 @@ class SellerServiceTest {
 
     @Mock
     private SellerTokenService sellerTokenService;
+
+    @Mock
+    private LoginAttemptService loginAttemptService;
 
     @InjectMocks
     private SellerService sellerService;
@@ -82,10 +87,13 @@ class SellerServiceTest {
         TokenResponse response = sellerService.login(new LoginRequest(EMAIL, PASSWORD));
 
         assertThat(response).isEqualTo(tokens);
+        verify(loginAttemptService).deleteAttempt(EMAIL);
+        verify(loginAttemptService, never()).updateFailure(any());
     }
 
     @Test
-    void 비밀번호가_틀리면_로그인에_실패한다() {
+    void 비밀번호가_틀리면_실패를_기록하고_로그인에_실패한다() {
+        given(loginAttemptService.createAttempt(EMAIL)).willReturn(ATTEMPT);
         given(sellerRepository.findByEmail(EMAIL)).willReturn(Optional.of(Seller.create(EMAIL, PASSWORD_HASH)));
         given(passwordEncoder.matches(PASSWORD, PASSWORD_HASH)).willReturn(false);
 
@@ -93,17 +101,32 @@ class SellerServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(SellerErrorCode.SELLER_LOGIN_FAILED);
+        verify(loginAttemptService).updateFailure(ATTEMPT);
         verify(sellerTokenService, never()).createTokens(any());
     }
 
     @Test
-    void 가입하지_않은_이메일이면_비밀번호가_틀렸을_때와_같은_오류로_실패한다() {
+    void 가입하지_않은_이메일도_실패를_기록하고_비밀번호가_틀렸을_때와_같은_오류로_실패한다() {
+        given(loginAttemptService.createAttempt(EMAIL)).willReturn(ATTEMPT);
         given(sellerRepository.findByEmail(EMAIL)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> sellerService.login(new LoginRequest(EMAIL, PASSWORD)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(SellerErrorCode.SELLER_LOGIN_FAILED);
+        verify(loginAttemptService).updateFailure(ATTEMPT);
+    }
+
+    @Test
+    void 잠긴_이메일이면_비밀번호를_확인하지_않고_실패한다() {
+        given(loginAttemptService.createAttempt(EMAIL))
+                .willThrow(new BusinessException(SellerErrorCode.SELLER_LOGIN_LOCKED));
+
+        assertThatThrownBy(() -> sellerService.login(new LoginRequest(EMAIL, PASSWORD)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(SellerErrorCode.SELLER_LOGIN_LOCKED);
+        verify(passwordEncoder, never()).matches(any(), any());
     }
 
     @Test

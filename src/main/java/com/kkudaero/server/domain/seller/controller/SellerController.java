@@ -45,7 +45,8 @@ public class SellerController {
     @SecurityRequirements
     @Operation(
             summary = "로그인",
-            description = "이메일과 비밀번호가 맞으면 액세스 토큰과 리프레시 토큰을 돌려줍니다."
+            description = "이메일과 비밀번호가 맞으면 액세스 토큰과 리프레시 토큰을 돌려줍니다. "
+                    + "같은 이메일로 계속 실패하면 한동안 맞는 비밀번호로도 로그인할 수 없고 429를 돌려줍니다."
     )
     public ApiResponse<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
         return ApiResponse.success(sellerService.login(request));

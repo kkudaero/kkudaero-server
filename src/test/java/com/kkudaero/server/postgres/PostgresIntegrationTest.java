@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kkudaero.server.domain.customs.service.CustomsStatusScheduler;
+import com.kkudaero.server.domain.seller.service.LoginAttemptProperties;
 import com.kkudaero.server.infra.unipass.CargoStatus;
 import com.kkudaero.server.infra.unipass.UnipassClient;
 import com.kkudaero.server.support.SellerTestSupport;
@@ -68,6 +69,9 @@ class PostgresIntegrationTest {
 
     @Autowired
     private CustomsStatusScheduler customsStatusScheduler;
+
+    @Autowired
+    private LoginAttemptProperties loginAttemptProperties;
 
     @MockitoBean
     private UnipassClient unipassClient;
@@ -175,6 +179,17 @@ class PostgresIntegrationTest {
 
         assertThat(countRows("refresh_tokens")).isZero();
         postJson(TOKEN_PATH, Map.of("refreshToken", rotated)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 로그인_실패는_오류_응답_뒤에도_기록되어_기준을_넘으면_잠긴다() throws Exception {
+        Map<String, String> wrong = Map.of("email", email, "password", "wrong-password");
+        for (int count = 0; count < loginAttemptProperties.maxFailures(); count++) {
+            postJson(LOGIN_PATH, wrong).andExpect(status().isUnauthorized());
+        }
+
+        postJson(LOGIN_PATH, Map.of("email", email, "password", SellerTestSupport.PASSWORD))
+                .andExpect(status().isTooManyRequests());
     }
 
     private ResultActions postJson(String path, Map<String, String> body) throws Exception {

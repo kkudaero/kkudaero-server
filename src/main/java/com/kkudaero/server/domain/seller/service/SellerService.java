@@ -1,6 +1,7 @@
 package com.kkudaero.server.domain.seller.service;
 
 import java.util.Locale;
+import java.util.Optional;
 
 import com.kkudaero.server.domain.checklist.repository.ChecklistCompletionRepository;
 import com.kkudaero.server.domain.notification.repository.NotificationRepository;
@@ -9,6 +10,7 @@ import com.kkudaero.server.domain.seller.dto.LoginRequest;
 import com.kkudaero.server.domain.seller.dto.SellerResponse;
 import com.kkudaero.server.domain.seller.dto.SignUpRequest;
 import com.kkudaero.server.domain.seller.dto.TokenResponse;
+import com.kkudaero.server.domain.seller.entity.LoginAttempt;
 import com.kkudaero.server.domain.seller.entity.Seller;
 import com.kkudaero.server.domain.seller.error.SellerErrorCode;
 import com.kkudaero.server.domain.seller.repository.SellerRepository;
@@ -28,6 +30,7 @@ public class SellerService {
     private final ChecklistCompletionRepository checklistCompletionRepository;
     private final PasswordEncoder passwordEncoder;
     private final SellerTokenService sellerTokenService;
+    private final LoginAttemptService loginAttemptService;
 
     @Transactional
     public SellerResponse createSeller(SignUpRequest request) {
@@ -40,13 +43,19 @@ public class SellerService {
         return SellerResponse.from(sellerRepository.save(seller));
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BusinessException.class)
     public TokenResponse login(LoginRequest request) {
-        Seller seller = sellerRepository.findByEmail(normalizeEmail(request.email()))
-                .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
-                .orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_LOGIN_FAILED));
+        String email = normalizeEmail(request.email());
+        LoginAttempt attempt = loginAttemptService.createAttempt(email);
+        Optional<Seller> seller = sellerRepository.findByEmail(email)
+                .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()));
+        if (seller.isEmpty()) {
+            loginAttemptService.updateFailure(attempt);
+            throw new BusinessException(SellerErrorCode.SELLER_LOGIN_FAILED);
+        }
 
-        return sellerTokenService.createTokens(seller.getId());
+        loginAttemptService.deleteAttempt(email);
+        return sellerTokenService.createTokens(seller.get().getId());
     }
 
     @Transactional(readOnly = true)
@@ -64,6 +73,7 @@ public class SellerService {
             throw new BusinessException(SellerErrorCode.SELLER_PASSWORD_MISMATCH);
         }
 
+        loginAttemptService.deleteAttempt(seller.getEmail());
         sellerTokenService.deleteTokens(sellerId);
         notificationRepository.deleteAllBySellerId(sellerId);
         checklistCompletionRepository.deleteAllBySellerId(sellerId);
