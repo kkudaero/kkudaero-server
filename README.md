@@ -57,6 +57,10 @@
 
 국제 운송장번호가 있고 끝나지 않은 주문의 통관 상태를 30분마다 조회합니다. 상태가 바뀌면 알림을 한 번 만들고, `GET /api/v1/notifications`로 확인해 `PATCH /api/v1/notifications/{notificationId}`로 읽음 표시합니다. 주기는 `kkudaero.customs.poll-interval`로 바꿉니다. 메일과 푸시는 보내지 않습니다. 배경은 [docs/decisions/0008-customs-notification.md](docs/decisions/0008-customs-notification.md)에 있습니다.
 
+## 상황별 대응 매뉴얼
+
+`GET /api/v1/manuals`는 통관 보류, 개인통관고유부호 오류·만료, 해외 품절, 배송 지연·파손 매뉴얼의 목록을, `GET /api/v1/manuals/{situation}`은 대응 순서와 고객 안내 문구를 돌려줍니다. 내용은 `src/main/resources/manual/manuals.json`에 있고 지금은 모두 검수 전 초안(`isReviewed: false`)입니다. 검수가 끝나면 이 파일만 고칩니다. 배경은 [docs/decisions/0010-manual.md](docs/decisions/0010-manual.md)에 있습니다.
+
 ## 빌드 확인
 
 ```bash
