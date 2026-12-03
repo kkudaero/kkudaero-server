@@ -56,6 +56,7 @@ kkudaero:
     secret: ${JWT_SECRET}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT1H}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P14D}
+    refresh-token-reuse-grace: ${JWT_REFRESH_TOKEN_REUSE_GRACE:PT10S}
   cleanup:
     interval: P1D
     initial-delay: PT5M

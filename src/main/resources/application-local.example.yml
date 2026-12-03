@@ -15,5 +15,6 @@ kkudaero:
     secret:
     access-token-ttl: PT1H
     refresh-token-ttl: P14D
+    refresh-token-reuse-grace: PT10S
   unipass:
     api-key:
