@@ -5,5 +5,5 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("kkudaero.login-attempt")
-public record LoginAttemptProperties(int maxFailures, Duration lockDuration) {
+public record LoginAttemptProperties(int maxFailures, Duration lockDuration, Duration retention) {
 }

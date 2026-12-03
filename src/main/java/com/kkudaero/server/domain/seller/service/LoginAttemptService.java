@@ -38,4 +38,9 @@ public class LoginAttemptService {
     public void deleteAttempt(String email) {
         loginAttemptRepository.deleteByEmailHash(HashUtil.sha256Hex(email));
     }
+
+    @Transactional
+    public int deleteStaleAttempts(Instant now) {
+        return loginAttemptRepository.deleteStale(now.minus(properties.retention()), now);
+    }
 }
