@@ -17,6 +17,7 @@ import com.kkudaero.server.domain.seller.error.SellerErrorCode;
 import com.kkudaero.server.domain.seller.repository.SellerRepository;
 import com.kkudaero.server.global.error.BusinessException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,7 +42,11 @@ public class SellerService {
         }
 
         Seller seller = Seller.create(email, passwordEncoder.encode(request.password()));
-        return SellerResponse.from(sellerRepository.save(seller));
+        try {
+            return SellerResponse.from(sellerRepository.saveAndFlush(seller));
+        } catch (DataIntegrityViolationException exception) {
+            throw new BusinessException(SellerErrorCode.SELLER_EMAIL_DUPLICATED);
+        }
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
