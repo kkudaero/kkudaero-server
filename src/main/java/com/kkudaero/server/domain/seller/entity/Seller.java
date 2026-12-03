@@ -39,4 +39,8 @@ public class Seller extends BaseTimeEntity {
     public static Seller create(String email, String passwordHash) {
         return new Seller(email, passwordHash);
     }
+
+    public void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
 }
