@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cargCsclPrgsInfoQryRtnVo><ntceInfo>
+</ntceInfo><cargCsclPrgsInfoQryVo><csclPrgsStts>통관목록심사완료</csclPrgsStts><vydf>
+</vydf><rlseDtyPridPassTpcd>N</rlseDtyPridPassTpcd><prnm>SAMPLE GOODS</prnm><ldprCd>NRT</ldprCd><shipNat>KR</shipNat><blPt>X</blPt><dsprNm>서울/인천</dsprNm><etprDt>20260501</etprDt><prgsStCd>CAGE12</prgsStCd><msrm>
+</msrm><wghtUt>KG</wghtUt><dsprCd>ICN</dsprCd><cntrGcnt>0</cntrGcnt><cargTp>수입 일반화물</cargTp><shcoFlcoSgn>ZZ</shcoFlcoSgn><pckGcnt>1</pckGcnt><etprCstm>인천공항세관</etprCstm><shipNm>ZZ100</shipNm><hblNo>100000000001</hblNo><prcsDttm>20260502145524</prcsDttm><frwrSgn>ZZZZ</frwrSgn><spcnCargCd>AEX</spcnCargCd><ttwg>1.5</ttwg><ldprNm>도쿄/나리타</ldprNm><dclrDelyAdtxYn>N</dclrDelyAdtxYn><mtTrgtCargYnNm>N</mtTrgtCargYnNm><cargMtNo>26ZZ000001I00000001</cargMtNo><cntrNo>
+</cntrNo><mblNo>10000000001</mblNo><blPtNm>특송화물 Sample</blPtNm><lodCntyCd>JP</lodCntyCd><prgsStts>반출완료</prgsStts><shcoFlco>예시항공(주)</shcoFlco><pckUt>CT</pckUt><shipNatNm>한국</shipNatNm><agnc>
+</agnc><frwrEntsConm>예시물류 주식회사</frwrEntsConm><elcmCmdtYn>
+</elcmCmdtYn></cargCsclPrgsInfoQryVo><tCnt>3</tCnt><cargCsclPrgsInfoDtlQryVo><shedNm>지정장치장(특송물류센터)_예시물류 주식회사</shedNm><prcsDttm>20260502145524</prcsDttm><dclrNo>0000000000L00E0001</dclrNo><rlbrDttm>2026-05-02 14:55:24</rlbrDttm><wght>1.5</wght><rlbrBssNo>
+</rlbrBssNo><bfhnGdncCn>
+</bfhnGdncCn><wghtUt>KG</wghtUt><pckGcnt>1</pckGcnt><cargTrcnRelaBsopTpcd>반출신고</cargTrcnRelaBsopTpcd><pckUt>
+</pckUt><rlbrCn>목록통관특송물품 반출</rlbrCn><shedSgn>00000001</shedSgn></cargCsclPrgsInfoDtlQryVo><cargCsclPrgsInfoDtlQryVo><shedNm>지정장치장(특송물류센터)_예시물류 주식회사</shedNm><prcsDttm>20260502145507</prcsDttm><dclrNo>000000000000000001</dclrNo><rlbrDttm>2026-05-02 14:54:11</rlbrDttm><wght>1.5</wght><rlbrBssNo>
+</rlbrBssNo><bfhnGdncCn>[부가사항] 지정장치장(특송물류센터)의 장치기간은 최대 2 개월 입니다.</bfhnGdncCn><wghtUt>KG</wghtUt><pckGcnt>1</pckGcnt><cargTrcnRelaBsopTpcd>반입신고</cargTrcnRelaBsopTpcd><pckUt>CT</pckUt><rlbrCn>입항 반입</rlbrCn><shedSgn>00000001/1ZZZ</shedSgn></cargCsclPrgsInfoDtlQryVo><cargCsclPrgsInfoDtlQryVo><shedNm>
+</shedNm><prcsDttm>20260501204756</prcsDttm><dclrNo>26ZZ000001I</dclrNo><rlbrDttm>
+</rlbrDttm><wght>
+</wght><rlbrBssNo>
+</rlbrBssNo><bfhnGdncCn>
+</bfhnGdncCn><wghtUt>KG</wghtUt><pckGcnt>0</pckGcnt><cargTrcnRelaBsopTpcd>입항보고 제출</cargTrcnRelaBsopTpcd><pckUt>
+</pckUt><rlbrCn>
+</rlbrCn><shedSgn>
+</shedSgn></cargCsclPrgsInfoDtlQryVo></cargCsclPrgsInfoQryRtnVo>
