@@ -1,6 +1,7 @@
 package com.kkudaero.server.domain.notification.controller;
 
 import com.kkudaero.server.domain.notification.dto.NotificationListResponse;
+import com.kkudaero.server.domain.notification.dto.NotificationReadAllResponse;
 import com.kkudaero.server.domain.notification.dto.NotificationReadRequest;
 import com.kkudaero.server.domain.notification.dto.NotificationResponse;
 import com.kkudaero.server.domain.notification.service.NotificationService;
@@ -17,6 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -43,6 +45,18 @@ public class NotificationController {
             @RequestParam(defaultValue = DEFAULT_PAGE_SIZE) @Min(1) @Max(MAX_PAGE_SIZE) int size
     ) {
         return ApiResponse.success(notificationService.getNotifications(principal.sellerId(), page, size));
+    }
+
+    @PostMapping("/read-all")
+    @Operation(
+            summary = "알림 모두 읽음 표시",
+            description = "내 읽지 않은 알림을 모두 읽음으로 표시하고 표시한 수를 돌려줍니다. "
+                    + "읽지 않은 알림이 없어도 성공하고, 이미 읽은 알림의 읽은 시각은 바뀌지 않습니다."
+    )
+    public ApiResponse<NotificationReadAllResponse> updateAllNotificationsRead(
+            @AuthenticationPrincipal SellerPrincipal principal
+    ) {
+        return ApiResponse.success(notificationService.updateAllNotificationsRead(principal.sellerId()));
     }
 
     @PatchMapping("/{notificationId}")

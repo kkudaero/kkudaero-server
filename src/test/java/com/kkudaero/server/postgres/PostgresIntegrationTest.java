@@ -150,6 +150,11 @@ class PostgresIntegrationTest {
                 .andExpect(jsonPath("$.data.notifications.length()").value(1))
                 .andExpect(jsonPath("$.data.unreadCount").value(1));
 
+        perform(post(NOTIFICATIONS_PATH + "/read-all"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.readCount").value(1));
+        perform(get(NOTIFICATIONS_PATH)).andExpect(jsonPath("$.data.unreadCount").value(0));
+
         perform(delete(ORDER_PATH, orderId)).andExpect(status().isOk());
 
         assertThat(countRows("notifications")).isZero();

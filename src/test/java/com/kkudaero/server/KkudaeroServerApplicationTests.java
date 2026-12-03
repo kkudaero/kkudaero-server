@@ -37,6 +37,7 @@ class KkudaeroServerApplicationTests {
                 .andExpect(jsonPath("$.paths['/api/v1/orders/{orderId}/customs-status'].get.summary").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/checklist-steps/{step}'].patch.summary").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/notifications/{notificationId}'].patch.summary").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/notifications/read-all'].post.summary").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/manuals/{situation}'].get.summary").exists())
                 .andExpect(jsonPath("$.components.schemas.OrderResponse.properties.customsStatus").exists())
                 .andExpect(jsonPath("$.components.schemas.ManualResponse.properties.isReviewed").exists())
