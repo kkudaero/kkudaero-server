@@ -28,6 +28,7 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
@@ -59,12 +60,12 @@ class SellerServiceTest {
     void 가입하면_이메일을_소문자로_정리하고_비밀번호는_해시로_저장한다() {
         given(sellerRepository.existsByEmail(EMAIL)).willReturn(false);
         given(passwordEncoder.encode(PASSWORD)).willReturn(PASSWORD_HASH);
-        given(sellerRepository.save(any(Seller.class))).willAnswer(invocation -> invocation.getArgument(0));
+        given(sellerRepository.saveAndFlush(any(Seller.class))).willAnswer(invocation -> invocation.getArgument(0));
 
         SellerResponse response = sellerService.createSeller(new SignUpRequest("  Seller@Example.com ", PASSWORD));
 
         ArgumentCaptor<Seller> captor = ArgumentCaptor.forClass(Seller.class);
-        verify(sellerRepository).save(captor.capture());
+        verify(sellerRepository).saveAndFlush(captor.capture());
         assertThat(captor.getValue().getEmail()).isEqualTo(EMAIL);
         assertThat(captor.getValue().getPasswordHash()).isEqualTo(PASSWORD_HASH);
         assertThat(response.email()).isEqualTo(EMAIL);
@@ -78,7 +79,7 @@ class SellerServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(SellerErrorCode.SELLER_EMAIL_DUPLICATED);
-        verify(sellerRepository, never()).save(any(Seller.class));
+        verify(sellerRepository, never()).saveAndFlush(any(Seller.class));
     }
 
     @Test
@@ -189,5 +190,18 @@ class SellerServiceTest {
                 .isEqualTo(SellerErrorCode.SELLER_PASSWORD_UNCHANGED);
         verify(passwordEncoder, never()).encode(any());
         verify(sellerTokenService, never()).deleteTokens(any());
+    }
+
+    @Test
+    void 중복_확인을_지난_뒤_저장에서_유일_제약에_걸려도_이메일_중복으로_실패한다() {
+        given(sellerRepository.existsByEmail(EMAIL)).willReturn(false);
+        given(passwordEncoder.encode(PASSWORD)).willReturn(PASSWORD_HASH);
+        given(sellerRepository.saveAndFlush(any(Seller.class)))
+                .willThrow(new DataIntegrityViolationException("uk_sellers_email"));
+
+        assertThatThrownBy(() -> sellerService.createSeller(new SignUpRequest(EMAIL, PASSWORD)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(SellerErrorCode.SELLER_EMAIL_DUPLICATED);
     }
 }

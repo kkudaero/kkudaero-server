@@ -29,6 +29,7 @@ import com.kkudaero.server.domain.customs.service.CustomsStatusScheduler;
 import com.kkudaero.server.domain.seller.service.LoginAttemptProperties;
 import com.kkudaero.server.domain.seller.service.SellerCleanupScheduler;
 import com.kkudaero.server.global.security.JwtProperties;
+import com.kkudaero.server.global.util.HashUtil;
 import com.kkudaero.server.infra.unipass.CargoStatus;
 import com.kkudaero.server.infra.unipass.UnipassClient;
 import com.kkudaero.server.support.SellerTestSupport;
@@ -41,6 +42,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -61,6 +63,7 @@ class PostgresIntegrationTest {
     private static final String NOTIFICATIONS_PATH = "/api/v1/notifications";
     private static final String CHECKLIST_STEP_PATH = "/api/v1/checklist-steps/{step}";
     private static final String CHECKLIST_STEP = "BUSINESS_REGISTRATION";
+    private static final String SELLERS_PATH = "/api/v1/sellers";
     private static final String LOGIN_PATH = "/api/v1/sellers/login";
     private static final String TOKEN_PATH = "/api/v1/sellers/token";
     private static final String WITHDRAWAL_PATH = "/api/v1/sellers/me/withdrawal";
@@ -236,6 +239,51 @@ class PostgresIntegrationTest {
 
         assertThat(reverted).hasSize(CONCURRENT_REQUEST_COUNT);
         assertThat(countRows("checklist_completions")).isZero();
+    }
+
+    @Test
+    void 같은_이메일로_동시에_로그인해도_모두_성공한다() throws Exception {
+        Map<String, String> credentials = Map.of("email", email, "password", SellerTestSupport.PASSWORD);
+
+        List<String> refreshTokens = performConcurrently(() -> readRefreshToken(postJson(LOGIN_PATH, credentials)));
+
+        assertThat(refreshTokens).hasSize(CONCURRENT_REQUEST_COUNT).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void 기록이_없는_이메일로_동시에_로그인에_실패해도_모두_401을_받고_실패가_빠짐없이_기록된다() throws Exception {
+        Map<String, String> wrong = Map.of("email", email, "password", "wrong-password");
+        assertThat(CONCURRENT_REQUEST_COUNT).isLessThan(loginAttemptProperties.maxFailures());
+
+        List<String> statuses = performConcurrently(
+                () -> String.valueOf(postJson(LOGIN_PATH, wrong).andReturn().getResponse().getStatus()));
+
+        assertThat(statuses)
+                .hasSize(CONCURRENT_REQUEST_COUNT)
+                .containsOnly(String.valueOf(HttpStatus.UNAUTHORIZED.value()));
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT failure_count FROM login_attempts WHERE email_hash = ?",
+                Integer.class,
+                HashUtil.sha256Hex(email)
+        )).isEqualTo(CONCURRENT_REQUEST_COUNT);
+    }
+
+    @Test
+    void 같은_이메일로_동시에_가입하면_하나만_성공하고_나머지는_409를_받는다() throws Exception {
+        String newEmail = "postgres-" + UUID.randomUUID() + "@example.com";
+        Map<String, String> credentials = Map.of("email", newEmail, "password", SellerTestSupport.PASSWORD);
+
+        List<String> statuses;
+        try {
+            statuses = performConcurrently(() -> String.valueOf(
+                    postJson(SELLERS_PATH, credentials).andReturn().getResponse().getStatus()));
+        } finally {
+            jdbcTemplate.update("DELETE FROM sellers WHERE email = ?", newEmail);
+        }
+
+        assertThat(statuses).containsOnlyOnce(String.valueOf(HttpStatus.CREATED.value()));
+        assertThat(statuses.stream().filter(String.valueOf(HttpStatus.CONFLICT.value())::equals))
+                .hasSize(CONCURRENT_REQUEST_COUNT - 1);
     }
 
     @Test
