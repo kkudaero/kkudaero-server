@@ -31,13 +31,4 @@ public class ChecklistCompletion extends BaseTimeEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false, length = STEP_MAX_LENGTH)
     private ChecklistStep step;
-
-    private ChecklistCompletion(Long sellerId, ChecklistStep step) {
-        this.sellerId = sellerId;
-        this.step = step;
-    }
-
-    public static ChecklistCompletion create(Long sellerId, ChecklistStep step) {
-        return new ChecklistCompletion(sellerId, step);
-    }
 }

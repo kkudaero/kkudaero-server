@@ -23,6 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kkudaero.server.domain.customs.service.CustomsStatusScheduler;
 import com.kkudaero.server.domain.seller.service.LoginAttemptProperties;
@@ -59,6 +60,7 @@ class PostgresIntegrationTest {
     private static final String ORDER_PATH = "/api/v1/orders/{orderId}";
     private static final String NOTIFICATIONS_PATH = "/api/v1/notifications";
     private static final String CHECKLIST_STEP_PATH = "/api/v1/checklist-steps/{step}";
+    private static final String CHECKLIST_STEP = "BUSINESS_REGISTRATION";
     private static final String LOGIN_PATH = "/api/v1/sellers/login";
     private static final String TOKEN_PATH = "/api/v1/sellers/token";
     private static final String WITHDRAWAL_PATH = "/api/v1/sellers/me/withdrawal";
@@ -66,7 +68,7 @@ class PostgresIntegrationTest {
     private static final String PERSONAL_CUSTOMS_CODE = "P123456789012";
     private static final String ENCRYPTED_PREFIX = "v1:";
     private static final String CUSTOMS_STATUS = "반출완료";
-    private static final int CONCURRENT_REFRESH_COUNT = 4;
+    private static final int CONCURRENT_REQUEST_COUNT = 4;
     private static final Instant FETCHED_AT = Instant.parse("2026-11-28T03:00:00Z");
 
     @Autowired
@@ -176,7 +178,7 @@ class PostgresIntegrationTest {
     @Test
     void 탈퇴하면_셀러의_모든_행이_지워진다() throws Exception {
         createOrder("5507410484");
-        perform(patch(CHECKLIST_STEP_PATH, "BUSINESS_REGISTRATION")
+        perform(patch(CHECKLIST_STEP_PATH, CHECKLIST_STEP)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of("isCompleted", true))))
                 .andExpect(status().isOk());
@@ -212,26 +214,28 @@ class PostgresIntegrationTest {
     void 같은_리프레시_토큰으로_동시에_재발급해도_모두_새_토큰을_받고_로그아웃되지_않는다() throws Exception {
         String refreshToken = readRefreshToken(postJson(LOGIN_PATH, Map.of(
                 "email", email, "password", SellerTestSupport.PASSWORD)));
-        CyclicBarrier barrier = new CyclicBarrier(CONCURRENT_REFRESH_COUNT);
-        Callable<String> refresh = () -> {
-            barrier.await();
-            return readRefreshToken(postJson(TOKEN_PATH, Map.of("refreshToken", refreshToken)));
-        };
 
-        List<String> reissued = new ArrayList<>();
-        ExecutorService executor = Executors.newFixedThreadPool(CONCURRENT_REFRESH_COUNT);
-        try {
-            for (Future<String> future : executor.invokeAll(Collections.nCopies(CONCURRENT_REFRESH_COUNT, refresh))) {
-                reissued.add(future.get());
-            }
-        } finally {
-            executor.shutdownNow();
-        }
+        List<String> reissued = performConcurrently(
+                () -> readRefreshToken(postJson(TOKEN_PATH, Map.of("refreshToken", refreshToken))));
 
-        assertThat(reissued).hasSize(CONCURRENT_REFRESH_COUNT).doesNotHaveDuplicates().doesNotContain(refreshToken);
+        assertThat(reissued).hasSize(CONCURRENT_REQUEST_COUNT).doesNotHaveDuplicates().doesNotContain(refreshToken);
         for (String token : reissued) {
             postJson(TOKEN_PATH, Map.of("refreshToken", token)).andExpect(status().isOk());
         }
+    }
+
+    @Test
+    void 같은_단계를_동시에_완료하거나_되돌려도_모두_성공하고_완료_기록은_하나다() throws Exception {
+        List<String> completed = performConcurrently(() -> readBody(updateChecklistStep(true)));
+
+        assertThat(completed).hasSize(CONCURRENT_REQUEST_COUNT);
+        assertThat(completed.stream().map(this::readCompletedAt).distinct()).hasSize(1).doesNotContain("");
+        assertThat(countRows("checklist_completions")).isOne();
+
+        List<String> reverted = performConcurrently(() -> readBody(updateChecklistStep(false)));
+
+        assertThat(reverted).hasSize(CONCURRENT_REQUEST_COUNT);
+        assertThat(countRows("checklist_completions")).isZero();
     }
 
     @Test
@@ -255,6 +259,43 @@ class PostgresIntegrationTest {
         assertThat(countRows("refresh_tokens")).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM login_attempts", Integer.class))
                 .isEqualTo(attemptsBefore);
+    }
+
+    private List<String> performConcurrently(Callable<String> request) throws Exception {
+        CyclicBarrier barrier = new CyclicBarrier(CONCURRENT_REQUEST_COUNT);
+        Callable<String> aligned = () -> {
+            barrier.await();
+            return request.call();
+        };
+
+        List<String> results = new ArrayList<>();
+        ExecutorService executor = Executors.newFixedThreadPool(CONCURRENT_REQUEST_COUNT);
+        try {
+            for (Future<String> future : executor.invokeAll(Collections.nCopies(CONCURRENT_REQUEST_COUNT, aligned))) {
+                results.add(future.get());
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+        return results;
+    }
+
+    private ResultActions updateChecklistStep(boolean isCompleted) throws Exception {
+        return perform(patch(CHECKLIST_STEP_PATH, CHECKLIST_STEP)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("isCompleted", isCompleted))));
+    }
+
+    private String readBody(ResultActions result) throws Exception {
+        return result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    private String readCompletedAt(String body) {
+        try {
+            return objectMapper.readTree(body).at("/data/completedAt").asText();
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException(exception);
+        }
     }
 
     private ResultActions postJson(String path, Map<String, String> body) throws Exception {

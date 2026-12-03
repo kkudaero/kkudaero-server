@@ -1,5 +1,6 @@
 package com.kkudaero.server.domain.checklist.service;
 
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ChecklistService {
 
     private final ChecklistCompletionRepository checklistCompletionRepository;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public List<ChecklistStepResponse> getChecklistSteps(Long sellerId) {
@@ -38,15 +40,14 @@ public class ChecklistService {
 
     @Transactional
     public ChecklistStepResponse updateChecklistStep(Long sellerId, ChecklistStep step, boolean isCompleted) {
-        Optional<ChecklistCompletion> completion = checklistCompletionRepository.findBySellerIdAndStep(sellerId, step);
         if (!isCompleted) {
-            completion.ifPresent(checklistCompletionRepository::delete);
+            checklistCompletionRepository.deleteBySellerIdAndStep(sellerId, step);
             return ChecklistStepResponse.notCompleted(step);
         }
-        return ChecklistStepResponse.completed(
-                completion.orElseGet(
-                        () -> checklistCompletionRepository.save(ChecklistCompletion.create(sellerId, step))
-                )
-        );
+
+        checklistCompletionRepository.insertIfAbsent(sellerId, step.name(), clock.instant());
+        return checklistCompletionRepository.findBySellerIdAndStep(sellerId, step)
+                .map(ChecklistStepResponse::completed)
+                .orElseGet(() -> ChecklistStepResponse.notCompleted(step));
     }
 }
