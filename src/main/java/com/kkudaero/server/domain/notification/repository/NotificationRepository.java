@@ -1,5 +1,6 @@
 package com.kkudaero.server.domain.notification.repository;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import com.kkudaero.server.domain.notification.entity.Notification;
@@ -17,6 +18,14 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     Slice<Notification> findBySellerId(Long sellerId, Pageable pageable);
 
     long countBySellerIdAndReadAtIsNull(Long sellerId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update Notification e
+            set e.readAt = :readAt, e.updatedAt = :readAt
+            where e.sellerId = :sellerId and e.readAt is null
+            """)
+    int markAllRead(@Param("sellerId") Long sellerId, @Param("readAt") Instant readAt);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from Notification e where e.sellerId = :sellerId")

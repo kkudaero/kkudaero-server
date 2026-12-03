@@ -3,6 +3,7 @@ package com.kkudaero.server.domain.notification.service;
 import java.time.Clock;
 
 import com.kkudaero.server.domain.notification.dto.NotificationListResponse;
+import com.kkudaero.server.domain.notification.dto.NotificationReadAllResponse;
 import com.kkudaero.server.domain.notification.dto.NotificationResponse;
 import com.kkudaero.server.domain.notification.entity.Notification;
 import com.kkudaero.server.domain.notification.entity.NotificationType;
@@ -47,5 +48,10 @@ public class NotificationService {
             notification.markUnread();
         }
         return NotificationResponse.from(notification);
+    }
+
+    @Transactional
+    public NotificationReadAllResponse updateAllNotificationsRead(Long sellerId) {
+        return new NotificationReadAllResponse(notificationRepository.markAllRead(sellerId, clock.instant()));
     }
 }

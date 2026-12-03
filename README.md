@@ -61,7 +61,7 @@
 
 ## 통관 자동 조회와 알림
 
-국제 운송장번호가 있고 끝나지 않은 주문의 통관 상태를 30분마다 조회합니다. 상태가 바뀌면 알림을 한 번 만들고, `GET /api/v1/notifications`로 확인해 `PATCH /api/v1/notifications/{notificationId}`로 읽음 표시합니다. 주기는 `kkudaero.customs.poll-interval`로 바꿉니다. 메일과 푸시는 보내지 않습니다. 배경은 [docs/decisions/0008-customs-notification.md](docs/decisions/0008-customs-notification.md)에 있습니다.
+국제 운송장번호가 있고 끝나지 않은 주문의 통관 상태를 30분마다 조회합니다. 상태가 바뀌면 알림을 한 번 만들고, `GET /api/v1/notifications`로 확인해 `PATCH /api/v1/notifications/{notificationId}`로 읽음 표시합니다. `POST /api/v1/notifications/read-all`은 읽지 않은 알림을 한 번에 모두 읽음으로 표시합니다. 주기는 `kkudaero.customs.poll-interval`로 바꿉니다. 메일과 푸시는 보내지 않습니다. 배경은 [docs/decisions/0008-customs-notification.md](docs/decisions/0008-customs-notification.md)에 있습니다.
 
 ## 상황별 대응 매뉴얼
 
