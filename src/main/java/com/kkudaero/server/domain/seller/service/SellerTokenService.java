@@ -1,5 +1,6 @@
 package com.kkudaero.server.domain.seller.service;
 
+import java.time.Clock;
 import java.time.Instant;
 
 import com.kkudaero.server.domain.seller.dto.TokenResponse;
@@ -22,17 +23,18 @@ public class SellerTokenService {
     private final AccessTokenIssuer accessTokenIssuer;
     private final RefreshTokenGenerator refreshTokenGenerator;
     private final JwtProperties jwtProperties;
+    private final Clock clock;
 
     @Transactional
     public TokenResponse createTokens(Long sellerId) {
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         refreshTokenRepository.deleteExpiredBySellerId(sellerId, now);
         return issue(sellerId, now);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
     public TokenResponse updateTokens(String refreshTokenValue) {
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         RefreshToken refreshToken = refreshTokenRepository
                 .findByTokenHash(refreshTokenGenerator.hash(refreshTokenValue))
                 .orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_REFRESH_TOKEN_INVALID));
