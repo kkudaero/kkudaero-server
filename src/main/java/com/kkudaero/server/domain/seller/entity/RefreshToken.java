@@ -1,5 +1,6 @@
 package com.kkudaero.server.domain.seller.entity;
 
+import java.time.Duration;
 import java.time.Instant;
 
 import com.kkudaero.server.global.entity.BaseTimeEntity;
@@ -48,5 +49,9 @@ public class RefreshToken extends BaseTimeEntity {
 
     public boolean isExpired(Instant now) {
         return !expiresAt.isAfter(now);
+    }
+
+    public boolean isUsedWithin(Duration grace, Instant now) {
+        return usedAt != null && usedAt.plus(grace).isAfter(now);
     }
 }

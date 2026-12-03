@@ -27,7 +27,7 @@
 
 `POST /api/v1/sellers`로 가입하고 `POST /api/v1/sellers/login`으로 받은 `accessToken`을 `Authorization: Bearer <토큰>` 헤더에 넣습니다. 결정 배경은 [docs/decisions/0001-seller-authentication.md](docs/decisions/0001-seller-authentication.md)에 있습니다.
 
-액세스 토큰이 만료되면 로그인 때 함께 받은 `refreshToken`을 `POST /api/v1/sellers/token`에 보내 새 토큰 한 쌍을 받습니다. 리프레시 토큰은 한 번 쓰면 바뀌므로 응답의 새 값을 저장합니다. 이미 쓴 값을 다시 보내면 모든 기기에서 다시 로그인해야 합니다. `POST /api/v1/sellers/logout`은 리프레시 토큰을 무효로 만듭니다. 두 API는 `Authorization` 헤더 없이 부릅니다. 유효기간은 `JWT_REFRESH_TOKEN_TTL`(기본 14일)로 바꿉니다. 배경은 [docs/decisions/0011-refresh-token.md](docs/decisions/0011-refresh-token.md)에 있습니다.
+액세스 토큰이 만료되면 로그인 때 함께 받은 `refreshToken`을 `POST /api/v1/sellers/token`에 보내 새 토큰 한 쌍을 받습니다. 리프레시 토큰은 한 번 쓰면 바뀌므로 응답의 새 값을 저장합니다. 이미 쓴 값을 다시 보내면 모든 기기에서 다시 로그인해야 합니다. 다만 쓴 지 `JWT_REFRESH_TOKEN_REUSE_GRACE`(기본 10초)가 지나지 않은 값은 동시에 온 요청으로 보고 새 토큰을 줍니다. `POST /api/v1/sellers/logout`은 리프레시 토큰을 무효로 만듭니다. 두 API는 `Authorization` 헤더 없이 부릅니다. 유효기간은 `JWT_REFRESH_TOKEN_TTL`(기본 14일)로 바꿉니다. 배경은 [docs/decisions/0011-refresh-token.md](docs/decisions/0011-refresh-token.md)와 [docs/decisions/0016-refresh-token-reuse-grace.md](docs/decisions/0016-refresh-token-reuse-grace.md)에 있습니다.
 
 같은 이메일로 로그인에 5번 실패하면 15분 동안 그 이메일로는 로그인할 수 없고 429를 돌려줍니다. 기준은 `kkudaero.login-attempt`에 있습니다. 배경은 [docs/decisions/0012-login-attempt-limit.md](docs/decisions/0012-login-attempt-limit.md)에 있습니다.
 
@@ -104,6 +104,7 @@ docker build --tag kkudaero-server .
 | `UNIPASS_API_KEY` | 아니요 | 없으면 통관 조회가 503을 돌려줍니다 |
 | `CUSTOMS_EXCHANGE_SERVICE_KEY` | 아니요 | 없으면 환율을 직접 넣은 계산만 됩니다 |
 | `JWT_ACCESS_TOKEN_TTL`, `JWT_REFRESH_TOKEN_TTL` | 아니요 | 기본값 1시간, 14일 |
+| `JWT_REFRESH_TOKEN_REUSE_GRACE` | 아니요 | 방금 쓴 리프레시 토큰을 다시 받아 주는 시간. 기본값 10초 |
 | `API_DOCS_ENABLED` | 아니요 | `false`면 Swagger 화면과 OpenAPI 명세를 끕니다. 운영에서는 끕니다 |
 
 - 상태 확인: `GET /actuator/health`는 인증 없이 `{"status":"UP"}`을 돌려줍니다. DB에 연결하지 못하면 503과 `DOWN`입니다.

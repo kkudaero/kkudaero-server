@@ -60,6 +60,7 @@ public class SellerController {
             summary = "토큰 재발급",
             description = "리프레시 토큰으로 새 액세스 토큰과 새 리프레시 토큰을 받습니다. 쓴 리프레시 토큰은 다시 쓸 수 없고, "
                     + "이미 쓴 토큰을 다시 보내면 그 셀러의 리프레시 토큰이 모두 무효가 됩니다. "
+                    + "다만 방금 쓴 토큰은 동시에 온 요청으로 보고 새 토큰을 줍니다. "
                     + "토큰이 없거나 만료됐으면 401을 돌려줍니다. Authorization 헤더 없이 보냅니다."
     )
     public ApiResponse<TokenResponse> updateTokens(@Valid @RequestBody RefreshTokenRequest request) {

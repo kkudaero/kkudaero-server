@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kkudaero.server.domain.seller.error.SellerErrorCode;
 import com.kkudaero.server.global.error.GlobalErrorCode;
+import com.kkudaero.server.global.security.JwtProperties;
 import com.kkudaero.server.global.security.RefreshTokenGenerator;
 import com.kkudaero.server.support.SellerTestSupport;
 import jakarta.persistence.EntityManager;
@@ -57,6 +58,9 @@ class SellerTokenApiTest {
     private RefreshTokenGenerator refreshTokenGenerator;
 
     @Autowired
+    private JwtProperties jwtProperties;
+
+    @Autowired
     private EntityManager entityManager;
 
     @BeforeEach
@@ -92,9 +96,10 @@ class SellerTokenApiTest {
     }
 
     @Test
-    void 이미_쓴_리프레시_토큰을_다시_보내면_새로_받은_토큰까지_무효가_된다() throws Exception {
+    void 쓴_지_오래된_리프레시_토큰을_다시_보내면_새로_받은_토큰까지_무효가_된다() throws Exception {
         String refreshToken = login().get(REFRESH_TOKEN_KEY).asText();
         String rotated = data(refresh(refreshToken)).get(REFRESH_TOKEN_KEY).asText();
+        passReuseGrace();
 
         refresh(refreshToken)
                 .andExpect(status().isUnauthorized())
@@ -104,12 +109,25 @@ class SellerTokenApiTest {
     }
 
     @Test
+    void 방금_쓴_리프레시_토큰을_다시_보내면_새_토큰을_받고_먼저_받은_토큰도_쓸_수_있다() throws Exception {
+        String refreshToken = login().get(REFRESH_TOKEN_KEY).asText();
+        String first = data(refresh(refreshToken)).get(REFRESH_TOKEN_KEY).asText();
+
+        String second = data(refresh(refreshToken).andExpect(status().isOk())).get(REFRESH_TOKEN_KEY).asText();
+
+        assertThat(second).isNotBlank().isNotEqualTo(first).isNotEqualTo(refreshToken);
+        refresh(first).andExpect(status().isOk());
+        refresh(second).andExpect(status().isOk());
+    }
+
+    @Test
     void 다른_셀러의_토큰_재사용은_내_토큰에_영향을_주지_않는다() throws Exception {
         String myRefreshToken = login().get(REFRESH_TOKEN_KEY).asText();
         Map<String, String> other = Map.of("email", "other@example.com", "password", SellerTestSupport.PASSWORD);
         postJson(SELLERS_PATH, other).andExpect(status().isCreated());
         String otherRefreshToken = data(postJson(LOGIN_PATH, other)).get(REFRESH_TOKEN_KEY).asText();
         refresh(otherRefreshToken).andExpect(status().isOk());
+        passReuseGrace();
 
         refresh(otherRefreshToken).andExpect(status().isUnauthorized());
 
@@ -163,6 +181,12 @@ class SellerTokenApiTest {
 
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM refresh_tokens", Integer.class)).isZero();
         refresh(tokens.get(REFRESH_TOKEN_KEY).asText()).andExpect(status().isUnauthorized());
+    }
+
+    private void passReuseGrace() {
+        Instant usedAt = Instant.now().minus(jwtProperties.refreshTokenReuseGrace()).minusSeconds(1);
+        jdbcTemplate.update("UPDATE refresh_tokens SET used_at = ? WHERE used_at IS NOT NULL", usedAt);
+        entityManager.clear();
     }
 
     private JsonNode login() throws Exception {

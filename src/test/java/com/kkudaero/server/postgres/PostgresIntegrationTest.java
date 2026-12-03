@@ -9,16 +9,25 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kkudaero.server.domain.customs.service.CustomsStatusScheduler;
 import com.kkudaero.server.domain.seller.service.LoginAttemptProperties;
 import com.kkudaero.server.domain.seller.service.SellerCleanupScheduler;
+import com.kkudaero.server.global.security.JwtProperties;
 import com.kkudaero.server.infra.unipass.CargoStatus;
 import com.kkudaero.server.infra.unipass.UnipassClient;
 import com.kkudaero.server.support.SellerTestSupport;
@@ -57,6 +66,7 @@ class PostgresIntegrationTest {
     private static final String PERSONAL_CUSTOMS_CODE = "P123456789012";
     private static final String ENCRYPTED_PREFIX = "v1:";
     private static final String CUSTOMS_STATUS = "반출완료";
+    private static final int CONCURRENT_REFRESH_COUNT = 4;
     private static final Instant FETCHED_AT = Instant.parse("2026-11-28T03:00:00Z");
 
     @Autowired
@@ -76,6 +86,9 @@ class PostgresIntegrationTest {
 
     @Autowired
     private SellerCleanupScheduler sellerCleanupScheduler;
+
+    @Autowired
+    private JwtProperties jwtProperties;
 
     @MockitoBean
     private UnipassClient unipassClient;
@@ -178,16 +191,47 @@ class PostgresIntegrationTest {
     }
 
     @Test
-    void 이미_쓴_리프레시_토큰을_다시_보내면_셀러의_토큰이_모두_지워진다() throws Exception {
+    void 쓴_지_오래된_리프레시_토큰을_다시_보내면_셀러의_토큰이_모두_지워진다() throws Exception {
         String refreshToken = readRefreshToken(postJson(LOGIN_PATH, Map.of(
                 "email", email, "password", SellerTestSupport.PASSWORD)));
         String rotated = readRefreshToken(postJson(TOKEN_PATH, Map.of("refreshToken", refreshToken)));
         assertThat(countRows("refresh_tokens")).isEqualTo(3);
+        jdbcTemplate.update(
+                "UPDATE refresh_tokens SET used_at = ? WHERE seller_id = ? AND used_at IS NOT NULL",
+                Timestamp.from(Instant.now().minus(jwtProperties.refreshTokenReuseGrace()).minusSeconds(1)),
+                sellerId
+        );
 
         postJson(TOKEN_PATH, Map.of("refreshToken", refreshToken)).andExpect(status().isUnauthorized());
 
         assertThat(countRows("refresh_tokens")).isZero();
         postJson(TOKEN_PATH, Map.of("refreshToken", rotated)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 같은_리프레시_토큰으로_동시에_재발급해도_모두_새_토큰을_받고_로그아웃되지_않는다() throws Exception {
+        String refreshToken = readRefreshToken(postJson(LOGIN_PATH, Map.of(
+                "email", email, "password", SellerTestSupport.PASSWORD)));
+        CyclicBarrier barrier = new CyclicBarrier(CONCURRENT_REFRESH_COUNT);
+        Callable<String> refresh = () -> {
+            barrier.await();
+            return readRefreshToken(postJson(TOKEN_PATH, Map.of("refreshToken", refreshToken)));
+        };
+
+        List<String> reissued = new ArrayList<>();
+        ExecutorService executor = Executors.newFixedThreadPool(CONCURRENT_REFRESH_COUNT);
+        try {
+            for (Future<String> future : executor.invokeAll(Collections.nCopies(CONCURRENT_REFRESH_COUNT, refresh))) {
+                reissued.add(future.get());
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(reissued).hasSize(CONCURRENT_REFRESH_COUNT).doesNotHaveDuplicates().doesNotContain(refreshToken);
+        for (String token : reissued) {
+            postJson(TOKEN_PATH, Map.of("refreshToken", token)).andExpect(status().isOk());
+        }
     }
 
     @Test

@@ -44,7 +44,7 @@ public class SellerTokenService {
             refreshTokenRepository.deleteExpiredBySellerId(sellerId, now);
             throw new BusinessException(SellerErrorCode.SELLER_REFRESH_TOKEN_INVALID);
         }
-        if (refreshTokenRepository.markUsed(refreshToken.getId(), now) == 0) {
+        if (refreshTokenRepository.markUsed(refreshToken.getId(), now) == 0 && !isUsedJustBefore(refreshToken, now)) {
             refreshTokenRepository.deleteAllBySellerId(sellerId);
             throw new BusinessException(SellerErrorCode.SELLER_REFRESH_TOKEN_INVALID);
         }
@@ -64,6 +64,12 @@ public class SellerTokenService {
     @Transactional
     public int deleteExpiredTokens(Instant now) {
         return refreshTokenRepository.deleteExpired(now);
+    }
+
+    private boolean isUsedJustBefore(RefreshToken staleToken, Instant now) {
+        return refreshTokenRepository.findById(staleToken.getId())
+                .filter(used -> used.isUsedWithin(jwtProperties.refreshTokenReuseGrace(), now))
+                .isPresent();
     }
 
     private TokenResponse issue(Long sellerId, Instant now) {
