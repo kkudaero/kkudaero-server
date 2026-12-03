@@ -7,6 +7,7 @@ import com.kkudaero.server.domain.checklist.repository.ChecklistCompletionReposi
 import com.kkudaero.server.domain.notification.repository.NotificationRepository;
 import com.kkudaero.server.domain.order.repository.OrderRepository;
 import com.kkudaero.server.domain.seller.dto.LoginRequest;
+import com.kkudaero.server.domain.seller.dto.PasswordChangeRequest;
 import com.kkudaero.server.domain.seller.dto.SellerResponse;
 import com.kkudaero.server.domain.seller.dto.SignUpRequest;
 import com.kkudaero.server.domain.seller.dto.TokenResponse;
@@ -66,12 +67,20 @@ public class SellerService {
     }
 
     @Transactional
-    public void deleteSeller(Long sellerId, String password) {
-        Seller seller = sellerRepository.findById(sellerId)
-                .orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
-        if (!passwordEncoder.matches(password, seller.getPasswordHash())) {
-            throw new BusinessException(SellerErrorCode.SELLER_PASSWORD_MISMATCH);
+    public TokenResponse updatePassword(Long sellerId, PasswordChangeRequest request) {
+        Seller seller = getVerifiedSeller(sellerId, request.currentPassword());
+        if (request.newPassword().equals(request.currentPassword())) {
+            throw new BusinessException(SellerErrorCode.SELLER_PASSWORD_UNCHANGED);
         }
+
+        seller.changePassword(passwordEncoder.encode(request.newPassword()));
+        sellerTokenService.deleteTokens(sellerId);
+        return sellerTokenService.createTokens(sellerId);
+    }
+
+    @Transactional
+    public void deleteSeller(Long sellerId, String password) {
+        Seller seller = getVerifiedSeller(sellerId, password);
 
         loginAttemptService.deleteAttempt(seller.getEmail());
         sellerTokenService.deleteTokens(sellerId);
@@ -79,6 +88,15 @@ public class SellerService {
         checklistCompletionRepository.deleteAllBySellerId(sellerId);
         orderRepository.deleteAllBySellerId(sellerId);
         sellerRepository.deleteById(sellerId);
+    }
+
+    private Seller getVerifiedSeller(Long sellerId, String password) {
+        Seller seller = sellerRepository.findById(sellerId)
+                .orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+        if (!passwordEncoder.matches(password, seller.getPasswordHash())) {
+            throw new BusinessException(SellerErrorCode.SELLER_PASSWORD_MISMATCH);
+        }
+        return seller;
     }
 
     private String normalizeEmail(String email) {

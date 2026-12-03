@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -11,6 +12,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 import com.kkudaero.server.domain.seller.dto.LoginRequest;
+import com.kkudaero.server.domain.seller.dto.PasswordChangeRequest;
 import com.kkudaero.server.domain.seller.dto.SellerResponse;
 import com.kkudaero.server.domain.seller.dto.SignUpRequest;
 import com.kkudaero.server.domain.seller.dto.TokenResponse;
@@ -22,6 +24,7 @@ import com.kkudaero.server.global.error.BusinessException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -33,6 +36,8 @@ class SellerServiceTest {
     private static final String EMAIL = "seller@example.com";
     private static final String PASSWORD = "password-1234";
     private static final String PASSWORD_HASH = "hashed-password";
+    private static final String NEW_PASSWORD = "new-password-5678";
+    private static final String NEW_PASSWORD_HASH = "hashed-new-password";
     private static final LoginAttempt ATTEMPT = LoginAttempt.create("email-hash");
 
     @Mock
@@ -137,5 +142,52 @@ class SellerServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(SellerErrorCode.SELLER_NOT_FOUND);
+    }
+
+    @Test
+    void 비밀번호를_바꾸면_새_해시를_저장하고_이전_토큰을_지운_뒤_새_토큰을_돌려준다() {
+        Instant expiresAt = Instant.parse("2026-11-27T01:00:00Z");
+        TokenResponse tokens = new TokenResponse("access", expiresAt, "refresh", expiresAt);
+        Seller seller = Seller.create(EMAIL, PASSWORD_HASH);
+        given(sellerRepository.findById(1L)).willReturn(Optional.of(seller));
+        given(passwordEncoder.matches(PASSWORD, PASSWORD_HASH)).willReturn(true);
+        given(passwordEncoder.encode(NEW_PASSWORD)).willReturn(NEW_PASSWORD_HASH);
+        given(sellerTokenService.createTokens(1L)).willReturn(tokens);
+
+        TokenResponse response = sellerService.updatePassword(1L, new PasswordChangeRequest(PASSWORD, NEW_PASSWORD));
+
+        assertThat(response).isEqualTo(tokens);
+        assertThat(seller.getPasswordHash()).isEqualTo(NEW_PASSWORD_HASH);
+        InOrder inOrder = inOrder(sellerTokenService);
+        inOrder.verify(sellerTokenService).deleteTokens(1L);
+        inOrder.verify(sellerTokenService).createTokens(1L);
+    }
+
+    @Test
+    void 현재_비밀번호가_틀리면_비밀번호와_토큰을_바꾸지_않는다() {
+        Seller seller = Seller.create(EMAIL, PASSWORD_HASH);
+        given(sellerRepository.findById(1L)).willReturn(Optional.of(seller));
+        given(passwordEncoder.matches(PASSWORD, PASSWORD_HASH)).willReturn(false);
+
+        assertThatThrownBy(() -> sellerService.updatePassword(1L, new PasswordChangeRequest(PASSWORD, NEW_PASSWORD)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(SellerErrorCode.SELLER_PASSWORD_MISMATCH);
+        assertThat(seller.getPasswordHash()).isEqualTo(PASSWORD_HASH);
+        verify(sellerTokenService, never()).deleteTokens(any());
+    }
+
+    @Test
+    void 새_비밀번호가_현재와_같으면_비밀번호와_토큰을_바꾸지_않는다() {
+        Seller seller = Seller.create(EMAIL, PASSWORD_HASH);
+        given(sellerRepository.findById(1L)).willReturn(Optional.of(seller));
+        given(passwordEncoder.matches(PASSWORD, PASSWORD_HASH)).willReturn(true);
+
+        assertThatThrownBy(() -> sellerService.updatePassword(1L, new PasswordChangeRequest(PASSWORD, PASSWORD)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(SellerErrorCode.SELLER_PASSWORD_UNCHANGED);
+        verify(passwordEncoder, never()).encode(any());
+        verify(sellerTokenService, never()).deleteTokens(any());
     }
 }

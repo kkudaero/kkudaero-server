@@ -1,6 +1,7 @@
 package com.kkudaero.server.domain.seller.controller;
 
 import com.kkudaero.server.domain.seller.dto.LoginRequest;
+import com.kkudaero.server.domain.seller.dto.PasswordChangeRequest;
 import com.kkudaero.server.domain.seller.dto.RefreshTokenRequest;
 import com.kkudaero.server.domain.seller.dto.SellerResponse;
 import com.kkudaero.server.domain.seller.dto.SignUpRequest;
@@ -18,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -80,6 +82,20 @@ public class SellerController {
     @Operation(summary = "내 정보 조회", description = "액세스 토큰의 주인인 셀러 정보를 돌려줍니다.")
     public ApiResponse<SellerResponse> getMe(@AuthenticationPrincipal SellerPrincipal principal) {
         return ApiResponse.success(sellerService.getSeller(principal.sellerId()));
+    }
+
+    @PatchMapping("/me/password")
+    @Operation(
+            summary = "비밀번호 변경",
+            description = "현재 비밀번호를 확인한 뒤 새 비밀번호로 바꿉니다. 바꾸면 이전 리프레시 토큰이 모두 무효가 되고, "
+                    + "응답으로 받은 새 토큰 한 쌍을 저장해 이어서 씁니다. 다른 기기는 액세스 토큰이 만료되면 다시 로그인해야 합니다. "
+                    + "현재 비밀번호가 틀리면 403, 새 비밀번호가 현재와 같으면 400을 돌려줍니다."
+    )
+    public ApiResponse<TokenResponse> updatePassword(
+            @AuthenticationPrincipal SellerPrincipal principal,
+            @Valid @RequestBody PasswordChangeRequest request
+    ) {
+        return ApiResponse.success(sellerService.updatePassword(principal.sellerId(), request));
     }
 
     @PostMapping("/me/withdrawal")

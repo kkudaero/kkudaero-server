@@ -33,6 +33,10 @@
 
 만료된 리프레시 토큰과 오래된 로그인 실패 기록은 하루에 한 번 지웁니다. 주기는 `kkudaero.cleanup.interval`로 바꿉니다. 배경은 [docs/decisions/0014-expired-record-cleanup.md](docs/decisions/0014-expired-record-cleanup.md)에 있습니다.
 
+## 비밀번호 변경
+
+`PATCH /api/v1/sellers/me/password`에 `currentPassword`와 `newPassword`를 보내면 비밀번호를 바꿉니다. 바꾸면 이전 리프레시 토큰이 모두 무효가 되고, 응답으로 새 토큰 한 쌍을 받습니다. 현재 비밀번호가 틀리면 403, 새 비밀번호가 현재와 같으면 400입니다. 배경은 [docs/decisions/0015-password-change.md](docs/decisions/0015-password-change.md)에 있습니다.
+
 ## 탈퇴
 
 `POST /api/v1/sellers/me/withdrawal`에 현재 비밀번호를 보내면 계정과 주문, 알림, 체크리스트 기록, 리프레시 토큰을 모두 지웁니다. 되돌릴 수 없고, 이미 받은 토큰은 401이 됩니다. 셀러 데이터를 담는 테이블을 새로 만들면 `SellerService.deleteSeller`에서 함께 지워야 합니다. 배경은 [docs/decisions/0009-seller-withdrawal.md](docs/decisions/0009-seller-withdrawal.md)에 있습니다.
