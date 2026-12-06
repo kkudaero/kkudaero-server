@@ -130,7 +130,7 @@ public class SellerController {
     @PostMapping("/me/withdrawal")
     @Operation(
             summary = "탈퇴",
-            description = "비밀번호를 확인한 뒤 계정과 주문, 알림, 체크리스트 기록을 모두 지웁니다. "
+            description = "비밀번호를 확인한 뒤 계정과 주문, 알림, 알림 설정, 체크리스트 기록을 모두 지웁니다. "
                     + "되돌릴 수 없고, 이미 받은 토큰은 더 쓸 수 없습니다. 비밀번호가 틀리면 403을 돌려줍니다."
     )
     public ApiResponse<Void> deleteSeller(
