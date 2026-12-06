@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -64,6 +65,11 @@ class PostgresIntegrationTest {
     private static final String CHECKLIST_STEP_PATH = "/api/v1/checklist-steps/{step}";
     private static final String CHECKLIST_STEP = "BUSINESS_REGISTRATION";
     private static final String SELLERS_PATH = "/api/v1/sellers";
+    private static final String ME_PATH = "/api/v1/sellers/me";
+    private static final String PROFILE_PATH = "/api/v1/sellers/me/profile";
+    private static final String BUSINESS_PATH = "/api/v1/sellers/me/business";
+    private static final String BUSINESS_NAME = "꾸대로상점";
+    private static final String BUSINESS_REGISTRATION_NUMBER = "0000000000";
     private static final String LOGIN_PATH = "/api/v1/sellers/login";
     private static final String TOKEN_PATH = "/api/v1/sellers/token";
     private static final String WITHDRAWAL_PATH = "/api/v1/sellers/me/withdrawal";
@@ -148,6 +154,35 @@ class PostgresIntegrationTest {
         perform(get(ORDERS_PATH).param("status", "RECEIVED"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.orders.length()").value(1));
+    }
+
+    @Test
+    void 셀러의_이름과_사업자_정보는_암호문으로_저장되고_조회하면_원래_값으로_돌아온다() throws Exception {
+        perform(patch(PROFILE_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("name", RECIPIENT_NAME))))
+                .andExpect(status().isOk());
+        perform(put(BUSINESS_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "businessName", BUSINESS_NAME,
+                        "businessRegistrationNumber", BUSINESS_REGISTRATION_NUMBER))))
+                .andExpect(status().isOk());
+
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT name, business_name, business_registration_number FROM sellers WHERE id = ?", sellerId);
+
+        assertThat(row.get("name").toString()).startsWith(ENCRYPTED_PREFIX).doesNotContain(RECIPIENT_NAME);
+        assertThat(row.get("business_registration_number").toString())
+                .startsWith(ENCRYPTED_PREFIX)
+                .doesNotContain(BUSINESS_REGISTRATION_NUMBER);
+        assertThat(row.get("business_name")).isEqualTo(BUSINESS_NAME);
+        perform(get(ME_PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value(RECIPIENT_NAME))
+                .andExpect(jsonPath("$.data.business.businessName").value(BUSINESS_NAME))
+                .andExpect(jsonPath("$.data.business.businessRegistrationNumber").value(BUSINESS_REGISTRATION_NUMBER))
+                .andExpect(jsonPath("$.data.business.ecommerceBusinessCode").value((Object) null));
     }
 
     @Test
