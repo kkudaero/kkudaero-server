@@ -3,6 +3,8 @@ package com.kkudaero.server.domain.seller.controller;
 import com.kkudaero.server.domain.seller.dto.LoginRequest;
 import com.kkudaero.server.domain.seller.dto.PasswordChangeRequest;
 import com.kkudaero.server.domain.seller.dto.RefreshTokenRequest;
+import com.kkudaero.server.domain.seller.dto.SellerBusinessRequest;
+import com.kkudaero.server.domain.seller.dto.SellerProfileRequest;
 import com.kkudaero.server.domain.seller.dto.SellerResponse;
 import com.kkudaero.server.domain.seller.dto.SignUpRequest;
 import com.kkudaero.server.domain.seller.dto.TokenResponse;
@@ -21,6 +23,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -29,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/sellers")
 @RequiredArgsConstructor
-@Tag(name = "Seller", description = "셀러 가입·로그인·내 정보")
+@Tag(name = "Seller", description = "셀러 가입·로그인·내 정보·사업자 정보")
 public class SellerController {
 
     private final SellerService sellerService;
@@ -80,9 +83,34 @@ public class SellerController {
     }
 
     @GetMapping("/me")
-    @Operation(summary = "내 정보 조회", description = "액세스 토큰의 주인인 셀러 정보를 돌려줍니다.")
+    @Operation(
+            summary = "내 정보 조회",
+            description = "액세스 토큰의 주인인 셀러의 이메일, 이름, 사업자 정보를 돌려줍니다. 입력하지 않은 항목은 null입니다."
+    )
     public ApiResponse<SellerResponse> getMe(@AuthenticationPrincipal SellerPrincipal principal) {
         return ApiResponse.success(sellerService.getSeller(principal.sellerId()));
+    }
+
+    @PatchMapping("/me/profile")
+    @Operation(summary = "프로필 수정", description = "화면에 보여 줄 이름을 바꿉니다. 비워서 보내면 이름을 지웁니다.")
+    public ApiResponse<SellerResponse> updateProfile(
+            @AuthenticationPrincipal SellerPrincipal principal,
+            @Valid @RequestBody SellerProfileRequest request
+    ) {
+        return ApiResponse.success(sellerService.updateProfile(principal.sellerId(), request));
+    }
+
+    @PutMapping("/me/business")
+    @Operation(
+            summary = "사업자 정보 수정",
+            description = "상호, 사업자등록번호, 통신판매업 신고번호, 전자상거래업자부호를 한꺼번에 바꿉니다. "
+                    + "비우거나 뺀 항목은 지워집니다. 사업자등록번호는 형식만 확인하고 실제 등록 여부는 확인하지 않습니다."
+    )
+    public ApiResponse<SellerResponse> updateBusiness(
+            @AuthenticationPrincipal SellerPrincipal principal,
+            @Valid @RequestBody SellerBusinessRequest request
+    ) {
+        return ApiResponse.success(sellerService.updateBusiness(principal.sellerId(), request));
     }
 
     @PatchMapping("/me/password")

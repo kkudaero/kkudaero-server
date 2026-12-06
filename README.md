@@ -33,6 +33,10 @@
 
 만료된 리프레시 토큰과 오래된 로그인 실패 기록은 하루에 한 번 지웁니다. 주기는 `kkudaero.cleanup.interval`로 바꿉니다. 배경은 [docs/decisions/0014-expired-record-cleanup.md](docs/decisions/0014-expired-record-cleanup.md)에 있습니다.
 
+## 프로필과 사업자 정보
+
+`GET /api/v1/sellers/me`는 이메일과 함께 `name`, `business`(상호, 사업자등록번호, 통신판매업 신고번호, 전자상거래업자부호)를 돌려줍니다. 입력하지 않은 항목은 `null`입니다. `PATCH /api/v1/sellers/me/profile`은 이름을, `PUT /api/v1/sellers/me/business`는 사업자 정보를 한꺼번에 바꿉니다. 이름, 사업자등록번호, 통신판매업 신고번호는 암호화해 저장하고, 응답은 가리지 않은 값이라 화면에서 가려서 보여 줍니다. 배경은 [docs/decisions/0017-seller-profile-business.md](docs/decisions/0017-seller-profile-business.md)에 있습니다.
+
 ## 비밀번호 변경
 
 `PATCH /api/v1/sellers/me/password`에 `currentPassword`와 `newPassword`를 보내면 비밀번호를 바꿉니다. 바꾸면 이전 리프레시 토큰이 모두 무효가 되고, 응답으로 새 토큰 한 쌍을 받습니다. 현재 비밀번호가 틀리면 403, 새 비밀번호가 현재와 같으면 400입니다. 배경은 [docs/decisions/0015-password-change.md](docs/decisions/0015-password-change.md)에 있습니다.

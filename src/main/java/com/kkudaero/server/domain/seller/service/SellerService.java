@@ -8,6 +8,8 @@ import com.kkudaero.server.domain.notification.repository.NotificationRepository
 import com.kkudaero.server.domain.order.repository.OrderRepository;
 import com.kkudaero.server.domain.seller.dto.LoginRequest;
 import com.kkudaero.server.domain.seller.dto.PasswordChangeRequest;
+import com.kkudaero.server.domain.seller.dto.SellerBusinessRequest;
+import com.kkudaero.server.domain.seller.dto.SellerProfileRequest;
 import com.kkudaero.server.domain.seller.dto.SellerResponse;
 import com.kkudaero.server.domain.seller.dto.SignUpRequest;
 import com.kkudaero.server.domain.seller.dto.TokenResponse;
@@ -66,9 +68,21 @@ public class SellerService {
 
     @Transactional(readOnly = true)
     public SellerResponse getSeller(Long sellerId) {
-        return sellerRepository.findById(sellerId)
-                .map(SellerResponse::from)
-                .orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+        return SellerResponse.from(findSeller(sellerId));
+    }
+
+    @Transactional
+    public SellerResponse updateProfile(Long sellerId, SellerProfileRequest request) {
+        Seller seller = findSeller(sellerId);
+        seller.changeName(request.name());
+        return SellerResponse.from(seller);
+    }
+
+    @Transactional
+    public SellerResponse updateBusiness(Long sellerId, SellerBusinessRequest request) {
+        Seller seller = findSeller(sellerId);
+        seller.changeBusiness(request.toBusiness());
+        return SellerResponse.from(seller);
     }
 
     @Transactional
@@ -95,9 +109,13 @@ public class SellerService {
         sellerRepository.deleteById(sellerId);
     }
 
-    private Seller getVerifiedSeller(Long sellerId, String password) {
-        Seller seller = sellerRepository.findById(sellerId)
+    private Seller findSeller(Long sellerId) {
+        return sellerRepository.findById(sellerId)
                 .orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+    }
+
+    private Seller getVerifiedSeller(Long sellerId, String password) {
+        Seller seller = findSeller(sellerId);
         if (!passwordEncoder.matches(password, seller.getPasswordHash())) {
             throw new BusinessException(SellerErrorCode.SELLER_PASSWORD_MISMATCH);
         }
