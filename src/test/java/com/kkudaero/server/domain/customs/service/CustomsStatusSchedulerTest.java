@@ -24,6 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kkudaero.server.infra.unipass.CargoStatus;
 import com.kkudaero.server.infra.unipass.UnipassClient;
 import com.kkudaero.server.infra.unipass.UnipassUnavailableException;
+import com.kkudaero.server.support.NotificationSettingTestSupport;
 import com.kkudaero.server.support.SellerTestSupport;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,6 +56,8 @@ class CustomsStatusSchedulerTest {
     private static final String OTHER_TRACKING_NUMBER = "5507410485";
     private static final String ARRIVED = "입항적하목록 심사완료";
     private static final String RELEASED = "반출완료";
+    private static final String HELD = "통관보류";
+    private static final String UNCLASSIFIED = "통관목록심사완료";
     private static final Instant FETCHED_AT = Instant.parse("2026-11-28T03:00:00Z");
     private static final Duration OLDER_THAN_MAX_ORDER_AGE = Duration.ofDays(91);
 
@@ -119,6 +122,54 @@ class CustomsStatusSchedulerTest {
         perform(get(NOTIFICATIONS_PATH))
                 .andExpect(jsonPath("$.data.notifications.length()").value(2))
                 .andExpect(jsonPath("$.data.unreadCount").value(2));
+    }
+
+    @Test
+    void 입항_알림을_끄면_입항_상태는_저장만_하고_알림을_만들지_않는다() throws Exception {
+        long orderId = createOrder(TRACKING_NUMBER);
+        updateNotificationSetting(false, true);
+        givenCargoStatus(TRACKING_NUMBER, ARRIVED);
+
+        customsStatusScheduler.pollCustomsStatuses();
+
+        perform(get(ORDER_PATH, orderId)).andExpect(jsonPath("$.data.customsStatus").value(ARRIVED));
+        perform(get(NOTIFICATIONS_PATH)).andExpect(jsonPath("$.data.notifications.length()").value(0));
+
+        givenCargoStatus(TRACKING_NUMBER, RELEASED);
+        customsStatusScheduler.pollCustomsStatuses();
+
+        perform(get(NOTIFICATIONS_PATH))
+                .andExpect(jsonPath("$.data.notifications.length()").value(1))
+                .andExpect(jsonPath("$.data.notifications[0].message")
+                        .value("'빈티지 카메라' 주문의 통관 상태가 '반출완료'(으)로 바뀌었습니다."));
+    }
+
+    @Test
+    void 통관_완료_반출_알림을_끄면_반출_상태의_알림을_만들지_않는다() throws Exception {
+        createOrder(TRACKING_NUMBER);
+        updateNotificationSetting(true, false);
+        givenCargoStatus(TRACKING_NUMBER, ARRIVED);
+        customsStatusScheduler.pollCustomsStatuses();
+        givenCargoStatus(TRACKING_NUMBER, RELEASED);
+        customsStatusScheduler.pollCustomsStatuses();
+
+        perform(get(NOTIFICATIONS_PATH))
+                .andExpect(jsonPath("$.data.notifications.length()").value(1))
+                .andExpect(jsonPath("$.data.notifications[0].message")
+                        .value("'빈티지 카메라' 주문의 통관 상태가 '입항적하목록 심사완료'(으)로 바뀌었습니다."));
+    }
+
+    @Test
+    void 알림을_모두_꺼도_보류와_분류하지_못한_상태는_알림을_만든다() throws Exception {
+        createOrder(TRACKING_NUMBER);
+        updateNotificationSetting(false, false);
+
+        givenCargoStatus(TRACKING_NUMBER, HELD);
+        customsStatusScheduler.pollCustomsStatuses();
+        givenCargoStatus(TRACKING_NUMBER, UNCLASSIFIED);
+        customsStatusScheduler.pollCustomsStatuses();
+
+        perform(get(NOTIFICATIONS_PATH)).andExpect(jsonPath("$.data.notifications.length()").value(2));
     }
 
     @Test
@@ -199,6 +250,19 @@ class CustomsStatusSchedulerTest {
         when(unipassClient.getCargoStatus(trackingNumber)).thenReturn(Optional.of(
                 new CargoStatus("26POZ06265I00110321", "통관목록심사완료", progressStatus, FETCHED_AT, List.of(), FETCHED_AT)
         ));
+    }
+
+    private void updateNotificationSetting(
+            boolean isArrivalEnabled,
+            boolean isCustomsReleasedEnabled
+    ) throws Exception {
+        Map<String, Object> setting = NotificationSettingTestSupport.fullSetting();
+        setting.put("isArrivalEnabled", isArrivalEnabled);
+        setting.put("isCustomsReleasedEnabled", isCustomsReleasedEnabled);
+        perform(put(NotificationSettingTestSupport.PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(setting)))
+                .andExpect(status().isOk());
     }
 
     private long createOrder(String internationalTrackingNumber) throws Exception {

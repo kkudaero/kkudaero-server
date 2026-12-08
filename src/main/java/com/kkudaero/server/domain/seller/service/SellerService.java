@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import com.kkudaero.server.domain.checklist.repository.ChecklistCompletionRepository;
 import com.kkudaero.server.domain.notification.repository.NotificationRepository;
+import com.kkudaero.server.domain.notification.repository.NotificationSettingRepository;
 import com.kkudaero.server.domain.order.repository.OrderRepository;
 import com.kkudaero.server.domain.seller.dto.LoginRequest;
 import com.kkudaero.server.domain.seller.dto.PasswordChangeRequest;
@@ -31,6 +32,7 @@ public class SellerService {
     private final SellerRepository sellerRepository;
     private final OrderRepository orderRepository;
     private final NotificationRepository notificationRepository;
+    private final NotificationSettingRepository notificationSettingRepository;
     private final ChecklistCompletionRepository checklistCompletionRepository;
     private final PasswordEncoder passwordEncoder;
     private final SellerTokenService sellerTokenService;
@@ -104,6 +106,7 @@ public class SellerService {
         loginAttemptService.deleteAttempt(seller.getEmail());
         sellerTokenService.deleteTokens(sellerId);
         notificationRepository.deleteAllBySellerId(sellerId);
+        notificationSettingRepository.deleteBySellerId(sellerId);
         checklistCompletionRepository.deleteAllBySellerId(sellerId);
         orderRepository.deleteAllBySellerId(sellerId);
         sellerRepository.deleteById(sellerId);

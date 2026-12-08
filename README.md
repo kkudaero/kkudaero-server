@@ -71,6 +71,10 @@
 
 국제 운송장번호가 있고 끝나지 않은 주문의 통관 상태를 30분마다 조회합니다. 상태가 바뀌면 알림을 한 번 만들고, `GET /api/v1/notifications`로 확인해 `PATCH /api/v1/notifications/{notificationId}`로 읽음 표시합니다. `POST /api/v1/notifications/read-all`은 읽지 않은 알림을 한 번에 모두 읽음으로 표시합니다. 주기는 `kkudaero.customs.poll-interval`로 바꿉니다. 메일과 푸시는 보내지 않습니다. 배경은 [docs/decisions/0008-customs-notification.md](docs/decisions/0008-customs-notification.md)에 있습니다.
 
+## 알림 설정
+
+`GET /api/v1/sellers/me/notification-settings`는 알림 채널(카카오 알림톡과 받을 전화번호, 이메일), 알림을 받을 상황, 방해 금지 시간을 돌려주고, 저장한 적이 없으면 기본값을 돌려줍니다. `PUT`은 전체를 한꺼번에 저장합니다. 입항, 통관 완료·반출 알림을 끄면 그 상황의 알림을 만들지 않고, 통관 보류 알림은 끌 수 없습니다. 채널, 방해 금지 시간, 합산과세 주의, 체크리스트 마감은 저장만 하고 아직 쓰지 않습니다. 전화번호는 암호화해 저장합니다. 배경은 [docs/decisions/0018-notification-setting.md](docs/decisions/0018-notification-setting.md)에 있습니다.
+
 ## 상황별 대응 매뉴얼
 
 `GET /api/v1/manuals`는 통관 보류, 개인통관고유부호 오류·만료, 해외 품절, 배송 지연·파손 매뉴얼의 목록을, `GET /api/v1/manuals/{situation}`은 대응 순서와 고객 안내 문구를 돌려줍니다. 내용은 `src/main/resources/manual/manuals.json`에 있고 지금은 모두 검수 전 초안(`isReviewed: false`)입니다. 검수가 끝나면 이 파일만 고칩니다. 배경은 [docs/decisions/0010-manual.md](docs/decisions/0010-manual.md)에 있습니다.

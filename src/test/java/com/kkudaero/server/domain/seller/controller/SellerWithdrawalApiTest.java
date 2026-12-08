@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -15,6 +16,7 @@ import com.kkudaero.server.domain.notification.entity.NotificationType;
 import com.kkudaero.server.domain.notification.service.NotificationService;
 import com.kkudaero.server.domain.seller.error.SellerErrorCode;
 import com.kkudaero.server.global.error.GlobalErrorCode;
+import com.kkudaero.server.support.NotificationSettingTestSupport;
 import com.kkudaero.server.support.SellerTestSupport;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +46,9 @@ class SellerWithdrawalApiTest {
     private static final String ORDERS_PATH = "/api/v1/orders";
     private static final String CHECKLIST_STEP_PATH = "/api/v1/checklist-steps/{step}";
     private static final String EMAIL = "seller@example.com";
-    private static final List<String> SELLER_DATA_TABLES = List.of("orders", "notifications", "checklist_completions");
+    private static final List<String> SELLER_DATA_TABLES = List.of(
+            "orders", "notifications", "notification_settings", "checklist_completions"
+    );
 
     @Autowired
     private MockMvc mockMvc;
@@ -169,6 +173,12 @@ class SellerWithdrawalApiTest {
                 patch(CHECKLIST_STEP_PATH, "BUSINESS_REGISTRATION")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("isCompleted", true))),
+                token
+        ).andExpect(status().isOk());
+        authorized(
+                put(NotificationSettingTestSupport.PATH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(NotificationSettingTestSupport.fullSetting())),
                 token
         ).andExpect(status().isOk());
     }

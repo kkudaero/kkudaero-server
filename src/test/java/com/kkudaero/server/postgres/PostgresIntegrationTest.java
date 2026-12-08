@@ -33,6 +33,7 @@ import com.kkudaero.server.global.security.JwtProperties;
 import com.kkudaero.server.global.util.HashUtil;
 import com.kkudaero.server.infra.unipass.CargoStatus;
 import com.kkudaero.server.infra.unipass.UnipassClient;
+import com.kkudaero.server.support.NotificationSettingTestSupport;
 import com.kkudaero.server.support.SellerTestSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -221,9 +222,12 @@ class PostgresIntegrationTest {
                 .content(objectMapper.writeValueAsString(Map.of("isCompleted", true))))
                 .andExpect(status().isOk());
 
+        updateNotificationSetting().andExpect(status().isOk());
+
         withdraw();
 
         assertThat(countRows("orders")).isZero();
+        assertThat(countRows("notification_settings")).isZero();
         assertThat(countRows("checklist_completions")).isZero();
         assertThat(countRows("refresh_tokens")).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM sellers WHERE id = ?", Integer.class, sellerId))
@@ -274,6 +278,26 @@ class PostgresIntegrationTest {
 
         assertThat(reverted).hasSize(CONCURRENT_REQUEST_COUNT);
         assertThat(countRows("checklist_completions")).isZero();
+    }
+
+    @Test
+    void 알림_설정을_처음_동시에_저장해도_모두_성공하고_행은_하나다() throws Exception {
+        List<String> saved = performConcurrently(() -> readBody(updateNotificationSetting()));
+
+        assertThat(saved).hasSize(CONCURRENT_REQUEST_COUNT);
+        assertThat(countRows("notification_settings")).isOne();
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT phone_number, quiet_hours_start FROM notification_settings WHERE seller_id = ?",
+                sellerId
+        );
+        assertThat(row.get("phone_number").toString())
+                .startsWith(ENCRYPTED_PREFIX)
+                .doesNotContain(NotificationSettingTestSupport.PHONE_NUMBER);
+        assertThat(row.get("quiet_hours_start")).isEqualTo("23:30");
+        perform(get(NotificationSettingTestSupport.PATH))
+                .andExpect(jsonPath("$.data.phoneNumber").value(NotificationSettingTestSupport.PHONE_NUMBER))
+                .andExpect(jsonPath("$.data.quietHoursStart").value("23:30"))
+                .andExpect(jsonPath("$.data.quietHoursEnd").value("07:00"));
     }
 
     @Test
@@ -361,6 +385,12 @@ class PostgresIntegrationTest {
             executor.shutdownNow();
         }
         return results;
+    }
+
+    private ResultActions updateNotificationSetting() throws Exception {
+        return perform(put(NotificationSettingTestSupport.PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(NotificationSettingTestSupport.fullSetting())));
     }
 
     private ResultActions updateChecklistStep(boolean isCompleted) throws Exception {
