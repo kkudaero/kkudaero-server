@@ -1,6 +1,8 @@
 package com.kkudaero.server.postgres;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -23,6 +25,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ThreadLocalRandom;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,6 +34,9 @@ import com.kkudaero.server.domain.seller.service.LoginAttemptProperties;
 import com.kkudaero.server.domain.seller.service.SellerCleanupScheduler;
 import com.kkudaero.server.global.security.JwtProperties;
 import com.kkudaero.server.global.util.HashUtil;
+import com.kkudaero.server.infra.kakao.KakaoClient;
+import com.kkudaero.server.infra.kakao.KakaoUnavailableException;
+import com.kkudaero.server.infra.kakao.KakaoUser;
 import com.kkudaero.server.infra.unipass.CargoStatus;
 import com.kkudaero.server.infra.unipass.UnipassClient;
 import com.kkudaero.server.support.NotificationSettingTestSupport;
@@ -72,6 +78,12 @@ class PostgresIntegrationTest {
     private static final String BUSINESS_NAME = "꾸대로상점";
     private static final String BUSINESS_REGISTRATION_NUMBER = "0000000000";
     private static final String LOGIN_PATH = "/api/v1/sellers/login";
+    private static final String KAKAO_LOGIN_PATH = "/api/v1/sellers/login/kakao";
+    private static final Map<String, String> KAKAO_LOGIN_BODY = Map.of(
+            "code", "test-authorization-code", "redirectUri", "http://localhost:3000/login/kakao"
+    );
+    private static final long KAKAO_ID_ORIGIN = 1_000_000_000L;
+    private static final long KAKAO_ID_BOUND = 2_000_000_000L;
     private static final String TOKEN_PATH = "/api/v1/sellers/token";
     private static final String WITHDRAWAL_PATH = "/api/v1/sellers/me/withdrawal";
     private static final String RECIPIENT_NAME = "홍길동";
@@ -104,6 +116,9 @@ class PostgresIntegrationTest {
 
     @MockitoBean
     private UnipassClient unipassClient;
+
+    @MockitoBean
+    private KakaoClient kakaoClient;
 
     private String email;
     private String accessToken;
@@ -301,6 +316,33 @@ class PostgresIntegrationTest {
     }
 
     @Test
+    void 같은_카카오_계정으로_동시에_처음_로그인해도_모두_성공하고_셀러는_하나다() throws Exception {
+        long kakaoId = givenKakaoUser();
+
+        List<String> kakaoAccessTokens = performConcurrently(() -> readKakaoAccessToken(loginWithKakao()));
+
+        assertThat(kakaoAccessTokens).hasSize(CONCURRENT_REQUEST_COUNT);
+        assertThat(countKakaoSellers(kakaoId)).isOne();
+
+        withdrawKakaoSeller(kakaoAccessTokens.getFirst());
+
+        assertThat(countKakaoSellers(kakaoId)).isZero();
+        verify(kakaoClient).unlink(kakaoId);
+    }
+
+    @Test
+    void 카카오_연결_끊기가_실패해도_탈퇴는_끝난다() throws Exception {
+        long kakaoId = givenKakaoUser();
+        doThrow(new KakaoUnavailableException("일시 장애")).when(kakaoClient).unlink(kakaoId);
+        String kakaoAccessToken = readKakaoAccessToken(loginWithKakao());
+
+        withdrawKakaoSeller(kakaoAccessToken);
+
+        assertThat(countKakaoSellers(kakaoId)).isZero();
+        verify(kakaoClient).unlink(kakaoId);
+    }
+
+    @Test
     void 같은_이메일로_동시에_로그인해도_모두_성공한다() throws Exception {
         Map<String, String> credentials = Map.of("email", email, "password", SellerTestSupport.PASSWORD);
 
@@ -385,6 +427,33 @@ class PostgresIntegrationTest {
             executor.shutdownNow();
         }
         return results;
+    }
+
+    private long givenKakaoUser() {
+        long kakaoId = ThreadLocalRandom.current().nextLong(KAKAO_ID_ORIGIN, KAKAO_ID_BOUND);
+        when(kakaoClient.getUser(KAKAO_LOGIN_BODY.get("code"), KAKAO_LOGIN_BODY.get("redirectUri")))
+                .thenReturn(new KakaoUser(kakaoId, null));
+        return kakaoId;
+    }
+
+    private ResultActions loginWithKakao() throws Exception {
+        return postJson(KAKAO_LOGIN_PATH, KAKAO_LOGIN_BODY);
+    }
+
+    private String readKakaoAccessToken(ResultActions result) throws Exception {
+        return objectMapper.readTree(readBody(result)).at("/data/accessToken").asText();
+    }
+
+    private void withdrawKakaoSeller(String kakaoAccessToken) throws Exception {
+        mockMvc.perform(post(WITHDRAWAL_PATH)
+                        .header(HttpHeaders.AUTHORIZATION, SellerTestSupport.BEARER_PREFIX + kakaoAccessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
+    }
+
+    private int countKakaoSellers(long kakaoId) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM sellers WHERE kakao_id = ?", Integer.class, kakaoId);
     }
 
     private ResultActions updateNotificationSetting() throws Exception {

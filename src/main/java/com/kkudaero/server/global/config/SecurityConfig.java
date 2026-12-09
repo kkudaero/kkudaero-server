@@ -34,6 +34,7 @@ public class SecurityConfig {
     private static final String[] PUBLIC_POST_PATHS = {
             "/api/v1/sellers",
             "/api/v1/sellers/login",
+            "/api/v1/sellers/login/kakao",
             "/api/v1/sellers/token",
             "/api/v1/sellers/logout"
     };

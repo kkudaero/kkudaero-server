@@ -1,5 +1,6 @@
 package com.kkudaero.server.domain.seller.controller;
 
+import com.kkudaero.server.domain.seller.dto.KakaoLoginRequest;
 import com.kkudaero.server.domain.seller.dto.LoginRequest;
 import com.kkudaero.server.domain.seller.dto.PasswordChangeRequest;
 import com.kkudaero.server.domain.seller.dto.RefreshTokenRequest;
@@ -9,6 +10,7 @@ import com.kkudaero.server.domain.seller.dto.SellerResponse;
 import com.kkudaero.server.domain.seller.dto.SignUpRequest;
 import com.kkudaero.server.domain.seller.dto.TokenResponse;
 import com.kkudaero.server.domain.seller.dto.WithdrawalRequest;
+import com.kkudaero.server.domain.seller.service.SellerKakaoService;
 import com.kkudaero.server.domain.seller.service.SellerService;
 import com.kkudaero.server.domain.seller.service.SellerTokenService;
 import com.kkudaero.server.global.response.ApiResponse;
@@ -37,6 +39,7 @@ public class SellerController {
 
     private final SellerService sellerService;
     private final SellerTokenService sellerTokenService;
+    private final SellerKakaoService sellerKakaoService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -55,6 +58,18 @@ public class SellerController {
     )
     public ApiResponse<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
         return ApiResponse.success(sellerService.login(request));
+    }
+
+    @PostMapping("/login/kakao")
+    @SecurityRequirements
+    @Operation(
+            summary = "카카오 로그인",
+            description = "카카오 인가 코드로 로그인하고 액세스 토큰과 리프레시 토큰을 돌려줍니다. 처음이면 가입시킵니다. "
+                    + "카카오가 준 이메일로 이미 가입한 계정이 있으면 합치지 않고 409를 돌려줍니다. "
+                    + "인가 코드가 틀렸거나 이미 썼으면 401, 카카오와 통신하지 못하면 503을 돌려줍니다."
+    )
+    public ApiResponse<TokenResponse> loginWithKakao(@Valid @RequestBody KakaoLoginRequest request) {
+        return ApiResponse.success(sellerKakaoService.login(request));
     }
 
     @PostMapping("/token")
@@ -85,7 +100,8 @@ public class SellerController {
     @GetMapping("/me")
     @Operation(
             summary = "내 정보 조회",
-            description = "액세스 토큰의 주인인 셀러의 이메일, 이름, 사업자 정보를 돌려줍니다. 입력하지 않은 항목은 null입니다."
+            description = "액세스 토큰의 주인인 셀러의 이메일, 로그인 수단, 이름, 사업자 정보를 돌려줍니다. "
+                    + "입력하지 않은 항목은 null입니다."
     )
     public ApiResponse<SellerResponse> getMe(@AuthenticationPrincipal SellerPrincipal principal) {
         return ApiResponse.success(sellerService.getSeller(principal.sellerId()));
@@ -118,7 +134,8 @@ public class SellerController {
             summary = "비밀번호 변경",
             description = "현재 비밀번호를 확인한 뒤 새 비밀번호로 바꿉니다. 바꾸면 이전 리프레시 토큰이 모두 무효가 되고, "
                     + "응답으로 받은 새 토큰 한 쌍을 저장해 이어서 씁니다. 다른 기기는 액세스 토큰이 만료되면 다시 로그인해야 합니다. "
-                    + "현재 비밀번호가 틀리면 403, 새 비밀번호가 현재와 같으면 400을 돌려줍니다."
+                    + "현재 비밀번호가 틀리면 403, 새 비밀번호가 현재와 같으면 400을 돌려줍니다. "
+                    + "카카오로 가입한 계정은 비밀번호가 없어 400을 돌려줍니다."
     )
     public ApiResponse<TokenResponse> updatePassword(
             @AuthenticationPrincipal SellerPrincipal principal,
@@ -131,7 +148,8 @@ public class SellerController {
     @Operation(
             summary = "탈퇴",
             description = "비밀번호를 확인한 뒤 계정과 주문, 알림, 알림 설정, 체크리스트 기록을 모두 지웁니다. "
-                    + "되돌릴 수 없고, 이미 받은 토큰은 더 쓸 수 없습니다. 비밀번호가 틀리면 403을 돌려줍니다."
+                    + "되돌릴 수 없고, 이미 받은 토큰은 더 쓸 수 없습니다. 비밀번호가 틀리면 403을 돌려줍니다. "
+                    + "카카오로 가입한 계정은 비밀번호 없이 탈퇴하고 카카오 연결도 끊습니다."
     )
     public ApiResponse<Void> deleteSeller(
             @AuthenticationPrincipal SellerPrincipal principal,
