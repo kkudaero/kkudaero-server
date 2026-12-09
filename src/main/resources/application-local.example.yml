@@ -16,5 +16,9 @@ kkudaero:
     access-token-ttl: PT1H
     refresh-token-ttl: P14D
     refresh-token-reuse-grace: PT10S
+  kakao:
+    rest-api-key:
+    client-secret:
+    admin-key:
   unipass:
     api-key:

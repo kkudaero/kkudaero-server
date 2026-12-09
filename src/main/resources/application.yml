@@ -60,6 +60,15 @@ kkudaero:
   cleanup:
     interval: P1D
     initial-delay: PT5M
+  kakao:
+    token-url: https://kauth.kakao.com/oauth/token
+    user-url: https://kapi.kakao.com/v2/user/me
+    unlink-url: https://kapi.kakao.com/v1/user/unlink
+    rest-api-key: ${KAKAO_REST_API_KEY:}
+    client-secret: ${KAKAO_CLIENT_SECRET:}
+    admin-key: ${KAKAO_ADMIN_KEY:}
+    connect-timeout: PT3S
+    read-timeout: PT5S
   login-attempt:
     max-failures: 5
     lock-duration: PT15M
