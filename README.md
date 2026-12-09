@@ -29,6 +29,8 @@
 
 액세스 토큰이 만료되면 로그인 때 함께 받은 `refreshToken`을 `POST /api/v1/sellers/token`에 보내 새 토큰 한 쌍을 받습니다. 리프레시 토큰은 한 번 쓰면 바뀌므로 응답의 새 값을 저장합니다. 이미 쓴 값을 다시 보내면 모든 기기에서 다시 로그인해야 합니다. 다만 쓴 지 `JWT_REFRESH_TOKEN_REUSE_GRACE`(기본 10초)가 지나지 않은 값은 동시에 온 요청으로 보고 새 토큰을 줍니다. `POST /api/v1/sellers/logout`은 리프레시 토큰을 무효로 만듭니다. 두 API는 `Authorization` 헤더 없이 부릅니다. 유효기간은 `JWT_REFRESH_TOKEN_TTL`(기본 14일)로 바꿉니다. 배경은 [docs/decisions/0011-refresh-token.md](docs/decisions/0011-refresh-token.md)와 [docs/decisions/0016-refresh-token-reuse-grace.md](docs/decisions/0016-refresh-token-reuse-grace.md)에 있습니다.
 
+`POST /api/v1/sellers/login/kakao`는 카카오 인가 코드와 Redirect URI를 받아 로그인하고, 처음이면 가입시킵니다. 응답은 이메일 로그인과 같은 토큰 한 쌍입니다. 쓰려면 카카오 개발자 사이트에서 앱을 만들어 `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET`, `KAKAO_ADMIN_KEY`를 환경변수나 `application-local.yml`의 `kkudaero.kakao`에 넣습니다. REST API 키가 없으면 503을 돌려줍니다. 카카오로 가입한 계정은 비밀번호가 없어 비밀번호 변경을 쓸 수 없고, 비밀번호 없이 탈퇴합니다. 실제 카카오 서버로는 확인하지 못했습니다. 배경은 [docs/decisions/0019-kakao-login.md](docs/decisions/0019-kakao-login.md)에 있습니다.
+
 같은 이메일로 로그인에 5번 실패하면 15분 동안 그 이메일로는 로그인할 수 없고 429를 돌려줍니다. 기준은 `kkudaero.login-attempt`에 있습니다. 배경은 [docs/decisions/0012-login-attempt-limit.md](docs/decisions/0012-login-attempt-limit.md)에 있습니다.
 
 만료된 리프레시 토큰과 오래된 로그인 실패 기록은 하루에 한 번 지웁니다. 주기는 `kkudaero.cleanup.interval`로 바꿉니다. 배경은 [docs/decisions/0014-expired-record-cleanup.md](docs/decisions/0014-expired-record-cleanup.md)에 있습니다.
@@ -110,6 +112,9 @@ docker build --tag kkudaero-server .
 | `PERSONAL_DATA_ENCRYPTION_KEY` | 예 | Base64로 인코딩한 32바이트 값. 잃으면 저장된 개인정보를 복구할 수 없습니다 |
 | `CORS_ALLOWED_ORIGINS` | 아니요 | 웹 주소. 기본값 `http://localhost:3000` |
 | `UNIPASS_API_KEY` | 아니요 | 없으면 통관 조회가 503을 돌려줍니다 |
+| `KAKAO_REST_API_KEY` | 아니요 | 없으면 카카오 로그인이 503을 돌려줍니다 |
+| `KAKAO_CLIENT_SECRET` | 아니요 | 카카오 앱에서 클라이언트 시크릿을 켰으면 넣습니다 |
+| `KAKAO_ADMIN_KEY` | 아니요 | 없으면 탈퇴할 때 카카오 연결을 끊지 못합니다 |
 | `CUSTOMS_EXCHANGE_SERVICE_KEY` | 아니요 | 없으면 환율을 직접 넣은 계산만 됩니다 |
 | `JWT_ACCESS_TOKEN_TTL`, `JWT_REFRESH_TOKEN_TTL` | 아니요 | 기본값 1시간, 14일 |
 | `JWT_REFRESH_TOKEN_REUSE_GRACE` | 아니요 | 방금 쓴 리프레시 토큰을 다시 받아 주는 시간. 기본값 10초 |
