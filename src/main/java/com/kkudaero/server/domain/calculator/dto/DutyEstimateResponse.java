@@ -11,7 +11,8 @@ public record DutyEstimateResponse(
         @Schema(description = "물품가격(물품 금액 + 일본 내 운임)의 달러 환산값") BigDecimal itemPriceUsd,
         @Schema(description = "목록통관 기준 금액(달러)") BigDecimal listClearanceLimitUsd,
         @Schema(description = "물품가격이 기준 금액 이하라 관부가세가 면제되는지") boolean isListClearance,
-        @Schema(description = "이 건은 기준 이하지만 같은 날 구매분과 합치면 기준을 넘는지") boolean isCombinedTaxationRisk,
+        @Schema(description = "이 건은 기준 이하지만 같은 날 같은 해외 판매자에게서 산 구매분과 합치면 기준을 넘는지")
+        boolean isCombinedTaxationRisk,
         @Schema(description = "예상 과세가격(원). 면세면 0") BigDecimal taxableAmountKrw,
         @Schema(description = "예상 관세(원)") BigDecimal estimatedDutyKrw,
         @Schema(description = "예상 부가세(원)") BigDecimal estimatedVatKrw,

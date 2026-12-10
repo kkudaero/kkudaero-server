@@ -71,7 +71,7 @@ class OrderCombinedTaxationApiTest {
                 .andExpect(jsonPath("$.data.notifications[0].orderId").value(secondOrderId))
                 .andExpect(jsonPath("$.data.notifications[0].message").value(
                         "'빈티지 카메라' 주문과 수취인, 구매처, 구매일이 같은 주문이 1건 더 있습니다. "
-                                + "합산과세될 수 있으니 확인하세요."))
+                                + "해외 판매자까지 같으면 합산과세될 수 있으니 확인하세요."))
                 .andExpect(jsonPath("$.data.unreadCount").value(1));
     }
 
@@ -85,7 +85,7 @@ class OrderCombinedTaxationApiTest {
                 .andExpect(jsonPath("$.data.notifications.length()").value(2))
                 .andExpect(jsonPath("$.data.notifications[0].message").value(
                         "'빈티지 카메라' 주문과 수취인, 구매처, 구매일이 같은 주문이 2건 더 있습니다. "
-                                + "합산과세될 수 있으니 확인하세요."));
+                                + "해외 판매자까지 같으면 합산과세될 수 있으니 확인하세요."));
     }
 
     @ParameterizedTest
