@@ -6,6 +6,7 @@ import java.time.LocalDate;
 public record OrderDetails(
         String productName,
         String purchaseSource,
+        String overseasSellerName,
         LocalDate purchaseDate,
         BigDecimal itemPriceJpy,
         BigDecimal localShippingFeeJpy,

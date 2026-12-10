@@ -1,5 +1,6 @@
 package com.kkudaero.server.domain.order.service;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.kkudaero.server.domain.notification.entity.NotificationSituation;
@@ -29,7 +30,10 @@ public class OrderService {
 
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
-    private static final String COMBINED_TAXATION_MESSAGE_FORMAT =
+    private static final String SAME_SUPPLIER_MESSAGE_FORMAT =
+            "'%s' 주문과 수취인, 해외 판매자, 구매일이 같은 주문이 %d건 더 있습니다. "
+                    + "합산과세될 수 있으니 확인하세요.";
+    private static final String POSSIBLY_SAME_SUPPLIER_MESSAGE_FORMAT =
             "'%s' 주문과 수취인, 구매처, 구매일이 같은 주문이 %d건 더 있습니다. "
                     + "해외 판매자까지 같으면 합산과세될 수 있으니 확인하세요.";
 
@@ -40,7 +44,7 @@ public class OrderService {
     @Transactional
     public OrderResponse createOrder(Long sellerId, OrderRequest request) {
         Order order = orderRepository.save(Order.create(sellerId, request.toDetails()));
-        order.findCombinedTaxationKey().ifPresent(key -> createCombinedTaxationWarning(order, key));
+        findCombinedTaxationMatch(order).ifPresent(match -> createCombinedTaxationWarning(order, match));
         return OrderResponse.from(order);
     }
 
@@ -61,12 +65,12 @@ public class OrderService {
     @Transactional
     public OrderResponse updateOrder(Long sellerId, Long orderId, OrderRequest request) {
         Order order = findOwnOrder(sellerId, orderId);
-        Optional<CombinedTaxationKey> previousKey = order.findCombinedTaxationKey();
+        Optional<CombinedTaxationMatch> previousMatch = findCombinedTaxationMatch(order);
         order.update(request.toDetails());
         orderRepository.saveAndFlush(order);
-        order.findCombinedTaxationKey()
-                .filter(key -> !previousKey.equals(Optional.of(key)))
-                .ifPresent(key -> createCombinedTaxationWarning(order, key));
+        findCombinedTaxationMatch(order)
+                .filter(match -> !previousMatch.equals(Optional.of(match)))
+                .ifPresent(match -> createCombinedTaxationWarning(order, match));
         return OrderResponse.from(order);
     }
 
@@ -82,28 +86,52 @@ public class OrderService {
         orderRepository.delete(findOwnOrder(sellerId, orderId));
     }
 
-    private void createCombinedTaxationWarning(Order order, CombinedTaxationKey key) {
-        Long sellerId = order.getSellerId();
-        long otherOrderCount = orderRepository
-                .findBySellerIdAndPurchaseDateAndPurchaseSource(sellerId, key.purchaseDate(), key.purchaseSource())
+    private Optional<CombinedTaxationMatch> findCombinedTaxationMatch(Order order) {
+        return order.findCombinedTaxationKey().flatMap(key -> findCombinedTaxationMatch(order, key));
+    }
+
+    private Optional<CombinedTaxationMatch> findCombinedTaxationMatch(Order order, CombinedTaxationKey key) {
+        List<CombinedTaxationKey> otherKeys = orderRepository
+                .findBySellerIdAndPurchaseDateAndPurchaseSource(
+                        order.getSellerId(), key.purchaseDate(), key.purchaseSource()
+                )
                 .stream()
                 .filter(other -> !other.getId().equals(order.getId()))
-                .filter(other -> other.findCombinedTaxationKey().equals(Optional.of(key)))
-                .count();
-        if (otherOrderCount == 0
-                || !notificationSettingService.isSituationEnabled(sellerId, NotificationSituation.COMBINED_TAXATION)) {
+                .flatMap(other -> other.findCombinedTaxationKey().stream())
+                .toList();
+        long sameSupplierCount = otherKeys.stream().filter(key::isSameSupplier).count();
+        if (sameSupplierCount > 0) {
+            return Optional.of(new CombinedTaxationMatch(key, true, sameSupplierCount));
+        }
+        long possiblySameSupplierCount = otherKeys.stream().filter(key::isPossiblySameSupplier).count();
+        return possiblySameSupplierCount > 0
+                ? Optional.of(new CombinedTaxationMatch(key, false, possiblySameSupplierCount))
+                : Optional.empty();
+    }
+
+    private void createCombinedTaxationWarning(Order order, CombinedTaxationMatch match) {
+        Long sellerId = order.getSellerId();
+        if (!notificationSettingService.isSituationEnabled(sellerId, NotificationSituation.COMBINED_TAXATION)) {
             return;
         }
+        String format = match.isSameSupplier() ? SAME_SUPPLIER_MESSAGE_FORMAT : POSSIBLY_SAME_SUPPLIER_MESSAGE_FORMAT;
         notificationService.createNotification(
                 sellerId,
                 order.getId(),
                 NotificationType.COMBINED_TAXATION_WARNING,
-                COMBINED_TAXATION_MESSAGE_FORMAT.formatted(order.getProductName(), otherOrderCount)
+                format.formatted(order.getProductName(), match.otherOrderCount())
         );
     }
 
     private Order findOwnOrder(Long sellerId, Long orderId) {
         return orderRepository.findByIdAndSellerId(orderId, sellerId)
                 .orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
+    }
+
+    private record CombinedTaxationMatch(
+            CombinedTaxationKey key,
+            boolean isSameSupplier,
+            long otherOrderCount
+    ) {
     }
 }
