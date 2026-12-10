@@ -1,6 +1,7 @@
 package com.kkudaero.server.domain.order.repository;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +22,12 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Slice<Order> findBySellerId(Long sellerId, Pageable pageable);
 
     Slice<Order> findBySellerIdAndStatus(Long sellerId, OrderStatus status, Pageable pageable);
+
+    List<Order> findBySellerIdAndPurchaseDateAndPurchaseSource(
+            Long sellerId,
+            LocalDate purchaseDate,
+            String purchaseSource
+    );
 
     @Query("""
             select o from Order o

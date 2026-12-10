@@ -35,8 +35,8 @@ public class NotificationSettingController {
     @PutMapping
     @Operation(
             summary = "알림 설정 저장",
-            description = "알림 설정 전체를 한꺼번에 바꿉니다. 입항, 통관 완료·반출 알림을 끄면 그 상황의 알림을 만들지 않습니다. "
-                    + "채널, 방해 금지 시간, 합산과세 주의, 체크리스트 마감은 저장만 하고 아직 쓰지 않습니다. "
+            description = "알림 설정 전체를 한꺼번에 바꿉니다. 입항, 통관 완료·반출, 합산과세 주의 알림을 끄면 "
+                    + "그 상황의 알림을 만들지 않습니다. 채널, 방해 금지 시간, 체크리스트 마감은 저장만 하고 아직 쓰지 않습니다. "
                     + "알림톡을 켜고 전화번호를 비우거나, 방해 금지 시작과 종료가 같으면 400을 돌려줍니다."
     )
     public ApiResponse<NotificationSettingResponse> updateNotificationSetting(

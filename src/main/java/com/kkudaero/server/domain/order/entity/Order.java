@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.Optional;
 
 import com.kkudaero.server.global.entity.BaseTimeEntity;
 import com.kkudaero.server.global.util.EncryptedStringConverter;
@@ -110,6 +111,13 @@ public class Order extends BaseTimeEntity {
         }
         this.internationalTrackingNumber = details.internationalTrackingNumber();
         this.memo = details.memo();
+    }
+
+    public Optional<CombinedTaxationKey> findCombinedTaxationKey() {
+        if (personalCustomsCode == null || status == OrderStatus.CANCELED) {
+            return Optional.empty();
+        }
+        return Optional.of(new CombinedTaxationKey(personalCustomsCode, purchaseSource, purchaseDate));
     }
 
     public void updateStatus(OrderStatus status) {
