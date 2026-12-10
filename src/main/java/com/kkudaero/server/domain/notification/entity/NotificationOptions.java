@@ -32,6 +32,7 @@ public record NotificationOptions(
         return switch (situation) {
             case ARRIVAL -> isArrivalEnabled;
             case CUSTOMS_RELEASED -> isCustomsReleasedEnabled;
+            case COMBINED_TAXATION -> isCombinedTaxationEnabled;
         };
     }
 }
