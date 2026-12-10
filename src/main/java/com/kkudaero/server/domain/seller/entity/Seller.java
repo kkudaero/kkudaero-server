@@ -32,11 +32,14 @@ public class Seller extends BaseTimeEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = EMAIL_MAX_LENGTH)
+    @Column(unique = true, length = EMAIL_MAX_LENGTH)
     private String email;
 
-    @Column(nullable = false, length = PASSWORD_HASH_MAX_LENGTH)
+    @Column(length = PASSWORD_HASH_MAX_LENGTH)
     private String passwordHash;
+
+    @Column(unique = true, updatable = false)
+    private Long kakaoId;
 
     @Convert(converter = EncryptedStringConverter.class)
     @Column(length = ENCRYPTED_COLUMN_LENGTH)
@@ -56,13 +59,26 @@ public class Seller extends BaseTimeEntity {
     @Column(length = ECOMMERCE_BUSINESS_CODE_MAX_LENGTH)
     private String ecommerceBusinessCode;
 
-    private Seller(String email, String passwordHash) {
+    private Seller(String email, String passwordHash, Long kakaoId) {
         this.email = email;
         this.passwordHash = passwordHash;
+        this.kakaoId = kakaoId;
     }
 
     public static Seller create(String email, String passwordHash) {
-        return new Seller(email, passwordHash);
+        return new Seller(email, passwordHash, null);
+    }
+
+    public static Seller createWithKakao(Long kakaoId, String email) {
+        return new Seller(email, null, kakaoId);
+    }
+
+    public boolean hasPassword() {
+        return passwordHash != null;
+    }
+
+    public LoginProvider getLoginProvider() {
+        return kakaoId == null ? LoginProvider.EMAIL : LoginProvider.KAKAO;
     }
 
     public void changePassword(String passwordHash) {
