@@ -17,8 +17,14 @@ public record OrderRequest(
         @Schema(description = "상품명")
         @NotBlank @Size(max = Order.PRODUCT_NAME_MAX_LENGTH) String productName,
 
-        @Schema(description = "구매처", example = "메루카리")
+        @Schema(description = "구매처. 물건을 산 사이트나 앱", example = "메루카리")
         @NotBlank @Size(max = Order.PURCHASE_SOURCE_MAX_LENGTH) String purchaseSource,
+
+        @Schema(
+                description = "구매처 안에서 물건을 판 해외 판매자의 이름이나 ID. 합산과세 주의 알림이 판매자가 같은 주문을 찾는 데 씁니다.",
+                nullable = true
+        )
+        @Size(max = Order.OVERSEAS_SELLER_NAME_MAX_LENGTH) String overseasSellerName,
 
         @Schema(description = "구매일", example = "2026-11-28")
         @NotNull LocalDate purchaseDate,
@@ -53,6 +59,7 @@ public record OrderRequest(
     public OrderRequest {
         productName = normalize(productName);
         purchaseSource = normalize(purchaseSource);
+        overseasSellerName = normalize(overseasSellerName);
         recipientName = normalize(recipientName);
         personalCustomsCode = normalize(personalCustomsCode);
         localTrackingNumber = normalize(localTrackingNumber);
@@ -64,6 +71,7 @@ public record OrderRequest(
         return new OrderDetails(
                 productName,
                 purchaseSource,
+                overseasSellerName,
                 purchaseDate,
                 itemPriceJpy,
                 localShippingFeeJpy,

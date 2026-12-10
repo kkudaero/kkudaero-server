@@ -40,6 +40,8 @@ class OrderCombinedTaxationApiTest {
     private static final String NOTIFICATIONS_PATH = "/api/v1/notifications";
     private static final String PRODUCT_NAME = "빈티지 카메라";
     private static final String PURCHASE_SOURCE = "메루카리";
+    private static final String OVERSEAS_SELLER_NAME = "camera-shop-a";
+    private static final String OTHER_OVERSEAS_SELLER_NAME = "camera-shop-b";
     private static final String PURCHASE_DATE = "2026-11-28";
     private static final String PERSONAL_CUSTOMS_CODE = "P123456789012";
     private static final String NOTIFICATION_TYPE = "COMBINED_TAXATION_WARNING";
@@ -150,6 +152,75 @@ class OrderCombinedTaxationApiTest {
     }
 
     @Test
+    void 해외_판매자까지_같으면_판매자가_같다고_알린다() throws Exception {
+        createOrder(accessToken, orderBody(OVERSEAS_SELLER_NAME));
+        createOrder(accessToken, orderBody(OTHER_OVERSEAS_SELLER_NAME));
+        createOrder(accessToken, orderBody());
+
+        createOrder(accessToken, orderBody(OVERSEAS_SELLER_NAME));
+
+        perform(get(NOTIFICATIONS_PATH), accessToken)
+                .andExpect(jsonPath("$.data.notifications[0].message").value(
+                        "'빈티지 카메라' 주문과 수취인, 해외 판매자, 구매일이 같은 주문이 1건 더 있습니다. "
+                                + "합산과세될 수 있으니 확인하세요."));
+    }
+
+    @Test
+    void 해외_판매자가_서로_다르면_알림을_만들지_않는다() throws Exception {
+        createOrder(accessToken, orderBody(OVERSEAS_SELLER_NAME));
+
+        createOrder(accessToken, orderBody(OTHER_OVERSEAS_SELLER_NAME));
+
+        expectNotificationCount(accessToken, 0);
+    }
+
+    @Test
+    void 해외_판매자가_한쪽만_있으면_구매처로_묶어_알린다() throws Exception {
+        createOrder(accessToken, orderBody(OVERSEAS_SELLER_NAME));
+
+        createOrder(accessToken, orderBody());
+
+        perform(get(NOTIFICATIONS_PATH), accessToken)
+                .andExpect(jsonPath("$.data.notifications.length()").value(1))
+                .andExpect(jsonPath("$.data.notifications[0].message").value(
+                        "'빈티지 카메라' 주문과 수취인, 구매처, 구매일이 같은 주문이 1건 더 있습니다. "
+                                + "해외 판매자까지 같으면 합산과세될 수 있으니 확인하세요."));
+    }
+
+    @Test
+    void 해외_판매자를_고쳐서_같은_판매자가_되면_다시_알린다() throws Exception {
+        createOrder(accessToken, orderBody(OVERSEAS_SELLER_NAME));
+        Map<String, Object> other = orderBody(OTHER_OVERSEAS_SELLER_NAME);
+        long otherOrderId = createOrder(accessToken, other);
+        expectNotificationCount(accessToken, 0);
+
+        other.put("overseasSellerName", OVERSEAS_SELLER_NAME);
+        perform(put(ORDER_PATH, otherOrderId), accessToken, other)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.overseasSellerName").value(OVERSEAS_SELLER_NAME));
+
+        perform(get(NOTIFICATIONS_PATH), accessToken)
+                .andExpect(jsonPath("$.data.notifications.length()").value(1))
+                .andExpect(jsonPath("$.data.notifications[0].orderId").value(otherOrderId));
+    }
+
+    @Test
+    void 주문을_고쳐서_다른_묶음으로_옮기면_다시_알린다() throws Exception {
+        Map<String, Object> otherDate = orderBody();
+        otherDate.put("purchaseDate", "2026-11-29");
+        createOrder(accessToken, orderBody());
+        createOrder(accessToken, otherDate);
+        Map<String, Object> moving = orderBody();
+        long movingOrderId = createOrder(accessToken, moving);
+        expectNotificationCount(accessToken, 1);
+
+        moving.put("purchaseDate", "2026-11-29");
+        perform(put(ORDER_PATH, movingOrderId), accessToken, moving).andExpect(status().isOk());
+
+        expectNotificationCount(accessToken, 2);
+    }
+
+    @Test
     void 합산과세_주의_알림을_끄면_만들지_않는다() throws Exception {
         Map<String, Object> setting = NotificationSettingTestSupport.fullSetting();
         setting.put("isCombinedTaxationEnabled", false);
@@ -200,6 +271,12 @@ class OrderCombinedTaxationApiTest {
                 request.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body)),
                 token
         );
+    }
+
+    private Map<String, Object> orderBody(String overseasSellerName) {
+        Map<String, Object> body = orderBody();
+        body.put("overseasSellerName", overseasSellerName);
+        return body;
     }
 
     private Map<String, Object> orderBody() {

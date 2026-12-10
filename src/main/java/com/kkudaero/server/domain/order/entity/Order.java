@@ -29,6 +29,7 @@ public class Order extends BaseTimeEntity {
 
     public static final int PRODUCT_NAME_MAX_LENGTH = 200;
     public static final int PURCHASE_SOURCE_MAX_LENGTH = 100;
+    public static final int OVERSEAS_SELLER_NAME_MAX_LENGTH = 100;
     public static final int RECIPIENT_NAME_MAX_LENGTH = 50;
     public static final int TRACKING_NUMBER_MAX_LENGTH = 100;
     public static final int MEMO_MAX_LENGTH = 1000;
@@ -50,6 +51,9 @@ public class Order extends BaseTimeEntity {
 
     @Column(nullable = false, length = PURCHASE_SOURCE_MAX_LENGTH)
     private String purchaseSource;
+
+    @Column(length = OVERSEAS_SELLER_NAME_MAX_LENGTH)
+    private String overseasSellerName;
 
     @Column(nullable = false)
     private LocalDate purchaseDate;
@@ -99,6 +103,7 @@ public class Order extends BaseTimeEntity {
     public void update(OrderDetails details) {
         this.productName = details.productName();
         this.purchaseSource = details.purchaseSource();
+        this.overseasSellerName = details.overseasSellerName();
         this.purchaseDate = details.purchaseDate();
         this.itemPriceJpy = details.itemPriceJpy();
         this.localShippingFeeJpy = details.localShippingFeeJpy();
@@ -117,7 +122,9 @@ public class Order extends BaseTimeEntity {
         if (personalCustomsCode == null || status == OrderStatus.CANCELED) {
             return Optional.empty();
         }
-        return Optional.of(new CombinedTaxationKey(personalCustomsCode, purchaseSource, purchaseDate));
+        return Optional.of(
+                new CombinedTaxationKey(personalCustomsCode, purchaseSource, purchaseDate, overseasSellerName)
+        );
     }
 
     public void updateStatus(OrderStatus status) {
