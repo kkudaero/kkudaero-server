@@ -30,7 +30,8 @@ public class OrderService {
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
     private static final String COMBINED_TAXATION_MESSAGE_FORMAT =
-            "'%s' 주문과 수취인, 구매처, 구매일이 같은 주문이 %d건 더 있습니다. 합산과세될 수 있으니 확인하세요.";
+            "'%s' 주문과 수취인, 구매처, 구매일이 같은 주문이 %d건 더 있습니다. "
+                    + "해외 판매자까지 같으면 합산과세될 수 있으니 확인하세요.";
 
     private final OrderRepository orderRepository;
     private final NotificationService notificationService;

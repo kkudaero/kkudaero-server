@@ -20,7 +20,10 @@ public record DutyEstimateRequest(
         @NotNull @PositiveOrZero @Digits(integer = AMOUNT_INTEGER_DIGITS, fraction = 0)
         BigDecimal localShippingFeeJpy,
 
-        @Schema(description = "같은 날 같은 수취인 이름으로 따로 구매한 다른 물품가격 합계(엔). 없으면 0", example = "0")
+        @Schema(
+                description = "같은 수취인이 같은 날 같은 해외 판매자에게서 따로 구매한 다른 물품가격 합계(엔). 없으면 0",
+                example = "0"
+        )
         @NotNull @PositiveOrZero @Digits(integer = AMOUNT_INTEGER_DIGITS, fraction = 0)
         BigDecimal sameDayOtherItemPriceJpy,
 
