@@ -75,7 +75,7 @@
 
 ## 합산과세 주의 알림
 
-주문을 등록하거나 고쳤을 때, 같은 셀러의 주문 가운데 수취인(개인통관고유부호), 구매처, 구매일이 모두 같은 주문이 더 있으면 알림(`COMBINED_TAXATION_WARNING`)을 하나 만듭니다. 금액은 보지 않고, 해외 판매자까지 같으면 합산과세될 수 있으니 확인하라는 안내만 합니다. 취소한 주문과 개인통관고유부호가 없는 주문은 대상에서 뺍니다. 기준의 근거는 [docs/references/combined-taxation.md](docs/references/combined-taxation.md)에, 배경은 [docs/decisions/0020-combined-taxation-warning.md](docs/decisions/0020-combined-taxation-warning.md)에 있습니다.
+주문을 등록하거나 고쳤을 때, 같은 셀러의 주문 가운데 수취인(개인통관고유부호), 구매처, 구매일이 모두 같은 주문이 더 있으면(해외 판매자를 둘 다 적었으면 판매자도 같아야 합니다) 알림(`COMBINED_TAXATION_WARNING`)을 하나 만듭니다. 금액은 보지 않습니다. 해외 판매자(`overseasSellerName`)가 같은 주문이 있으면 합산과세될 수 있다고 알리고, 판매자를 적지 않은 주문과는 "해외 판매자까지 같으면"이라는 조건을 붙여 알립니다. 판매자가 서로 다르면 알리지 않습니다. 취소한 주문과 개인통관고유부호가 없는 주문은 대상에서 뺍니다. 기준의 근거는 [docs/references/combined-taxation.md](docs/references/combined-taxation.md)에, 배경은 [docs/decisions/0020-combined-taxation-warning.md](docs/decisions/0020-combined-taxation-warning.md)에 있습니다.
 
 ## 알림 설정
 
