@@ -80,6 +80,11 @@ jobs:
           docker logs kkudaero-server
           exit 1
 
+      - name: Check that the deploy compose file is valid
+        run: |
+          cp deploy/.env.example deploy/.env
+          IMAGE_TAG=ci SERVER_DOMAIN=api.example.com docker compose --file deploy/compose.yml config --quiet
+
       - name: Upload test report
         if: failure()
         uses: actions/upload-artifact@v7

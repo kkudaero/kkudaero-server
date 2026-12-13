@@ -101,7 +101,7 @@ POSTGRES_TEST_URL=jdbc:postgresql://localhost:5432/kkudaero_test POSTGRES_TEST_U
 
 ## 배포
 
-AWS 서울 리전의 Lightsail에 Docker 이미지로 올릴 계획입니다. 아직 배포하지 않았습니다. 배경은 [docs/decisions/0013-deployment.md](docs/decisions/0013-deployment.md)에 있습니다.
+AWS 서울 리전의 Lightsail에 Docker 이미지로 올릴 계획입니다. 아직 배포하지 않았습니다. 순서는 [docs/deployment.md](docs/deployment.md)에, 배경은 [docs/decisions/0013-deployment.md](docs/decisions/0013-deployment.md)에 있습니다. 배포는 GitHub Actions의 `Deploy` 워크플로를 손으로 실행합니다.
 
 ```bash
 docker build --tag kkudaero-server .
@@ -122,6 +122,7 @@ docker build --tag kkudaero-server .
 | `CUSTOMS_EXCHANGE_SERVICE_KEY` | 아니요 | 없으면 환율을 직접 넣은 계산만 됩니다 |
 | `JWT_ACCESS_TOKEN_TTL`, `JWT_REFRESH_TOKEN_TTL` | 아니요 | 기본값 1시간, 14일 |
 | `JWT_REFRESH_TOKEN_REUSE_GRACE` | 아니요 | 방금 쓴 리프레시 토큰을 다시 받아 주는 시간. 기본값 10초 |
+| `FORWARD_HEADERS_STRATEGY` | 아니요 | 프록시 뒤에서 띄울 때 `native`. 기본값 `none` |
 | `API_DOCS_ENABLED` | 아니요 | `false`면 Swagger 화면과 OpenAPI 명세를 끕니다. 운영에서는 끕니다 |
 
 - 상태 확인: `GET /actuator/health`는 인증 없이 `{"status":"UP"}`을 돌려줍니다. DB에 연결하지 못하면 503과 `DOWN`입니다.
